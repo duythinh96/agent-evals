@@ -1,0 +1,96 @@
+{
+  "research_date": "2026-11-11",
+  "tools_used": [
+    "web.search_query",
+    "web.open",
+    "web.find",
+    "web.click",
+    "local read-only shell inspection"
+  ],
+  "queries": [
+    {
+      "batch": "Q01",
+      "queries": [
+        "site.developers.openai.com codex skills eval skills",
+        "site.agentskills.io specification skills evaluation",
+        "site.anthropic.com engineering demystifying evals for ai agents",
+        "site.github.com badlogic pi-mono skills print mode"
+      ],
+      "purpose": "Official standards, native host execution and eval methodology"
+    },
+    {
+      "batch": "Q02",
+      "queries": [
+        "agent skills evaluation local skill evaluator promptfoo inspect ai skillbench",
+        "site.promptfoo.dev docs configuration telemetry disable local eval",
+        "site.inspect.aisi.org.uk sandboxing model graded scorers",
+        "site.github.com openai plugins plugin-eval technical-design"
+      ],
+      "purpose": "Find local frameworks and data-handling constraints"
+    },
+    {
+      "batch": "Q03",
+      "queries": [
+        "NVIDIA SkillEvaluator agent skills evaluation github",
+        "skill-eval local agent skills evaluation github",
+        "site.promptfoo.dev \"Test Agent Skills\"",
+        "site.deepeval.com telemetry local evaluation"
+      ],
+      "purpose": "Follow new prior-art leads and compare native skill support"
+    }
+  ],
+  "followup_method": "Opened publisher/maintainer pages and raw README/docs; used find for CLI flags, baseline, credentials, coverage, abstract and activation; followed NVIDIA Tier 3 link.",
+  "successful_redirects": [
+    {
+      "requested": "https://developers.openai.com/codex/skills/",
+      "resolved": "https://learn.chatgpt.com/docs/build-skills"
+    },
+    {
+      "requested": "https://developers.openai.com/codex/noninteractive",
+      "resolved": "https://learn.chatgpt.com/docs/non-interactive-mode"
+    },
+    {
+      "requested": "https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/docs/skills.md",
+      "resolved": "https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/skills.md"
+    },
+    {
+      "requested": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents",
+      "resolved": "https://www.anthropic.com/research/demystifying-evals-for-ai-agents"
+    },
+    {
+      "requested": "https://platform.claude.com/docs/en/build-with-claude/zero-data-retention",
+      "resolved": "https://platform.claude.com/docs/en/manage-claude/api-and-data-retention"
+    }
+  ],
+  "unsuccessful_accesses": [
+    {
+      "url": "https://docs.nvidia.com/skills/skillevaluator/tier3/live-evaluation",
+      "result": "web tool inaccessible",
+      "resolution": "Followed documentation link to /tier3-live-evaluation successfully"
+    },
+    {
+      "url": "https://docs.nvidia.com/skills/skillevaluator/llms.txt",
+      "result": "web tool inaccessible",
+      "resolution": "Used overview links and raw maintainer docs"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/anthropics/skills/main/LICENSE",
+      "result": "404",
+      "resolution": "Read skills/skill-creator/LICENSE.txt; did not infer repo-wide licensing"
+    }
+  ],
+  "unavailable_channels": [
+    {
+      "channel": "DevRelay gateway",
+      "probe": "Filtered available tool metadata for devrelay/dev.to/semantic/challenges/mlh; none present",
+      "consequence": "No community consensus or DEV article citations; no login/install requested for a nonessential channel"
+    }
+  ],
+  "exclusions": [
+    "Reddit/directory snippets used only as leads, not technical evidence",
+    "No private skill was accessed or uploaded",
+    "No benchmark execution/inference/provider spending",
+    "No claim of exhaustive coverage or immutable upstream snapshot"
+  ],
+  "evidence_storage": "sources.json stores curated excerpt and interpretation; evidence-integrity.json hashes those records, not upstream pages"
+}

@@ -1,0 +1,4 @@
+item,amount_cents,note
+coffee,1200,paid
+refund,-200,returned
+tea,350,paid

@@ -1,0 +1,16 @@
+{
+  "checked_at_utc": "2026-11-11T13:38:53.917226+00:00",
+  "status": "pass",
+  "scope": "Documentation consistency only; no agent execution, network audit or benchmark",
+  "sources": 38,
+  "evidence_records_verified": 38,
+  "json_files_parsed": 10,
+  "markdown_files_checked": 31,
+  "local_links_checked": 89,
+  "source_references_checked": 104,
+  "top_level_steps": 8,
+  "example_cases": 5,
+  "fixture_expected_outputs_checked": 4,
+  "scheduled_demo_trials_per_host": 30,
+  "errors": []
+}
