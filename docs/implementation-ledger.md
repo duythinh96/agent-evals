@@ -34,4 +34,20 @@ Ruling: implementation commits group coherent application code rather than one c
 
 ## Verification record
 
-Latest authoritative machine evidence: `docs/docker-verification.json`, test commands recorded in `docs/verification.md`. Full branch review pending until the final pass. No upstream API key or private domain fixture was supplied or used; simulated providers are labeled explicitly.
+Latest authoritative machine evidence: `docs/docker-verification.json`, test commands recorded in `docs/verification.md`. Fresh read-only branch review completed; five Important findings were reproduced and fixed (see final review below). No upstream API key or private domain fixture was supplied or used; simulated providers are labeled explicitly.
+
+## Final review and rulings
+
+Reviewer: independent read-only review of `40054f5..93a1737`, using temporary synthetic data and no paid inference. No Critical finding; five Important findings:
+
+1. Remote Anthropic MCP fields bypassed the tools-only check. Fixed with provider/route-specific field allowlists; remote state retrieval, hosted MCP, audio/media and server compaction are rejected. Context clearing edits and CLI client metadata remain supported. Regression verifies zero upstream dispatch for rejected inputs.
+2. Chat Completions `n>1` escaped the one-output budget reservation. Fixed: only one completion and the standard pricing tier are accepted. Regression verifies rejection before dispatch.
+3. Reviews accepted during execution could disappear on the next trial save. Fixed: synchronous run persistence merges the latest persisted append-only reviews in the single owning service. Regression posts a review while running and checks it after completion.
+4. Missing candidate outcomes could inherit a baseline success rate. Fixed: candidate rate remains unknown and conclusion inconclusive without scored candidate results. The UI denominator now also shows candidate counts.
+5. Unlabeled activation was counted as a false positive. Fixed: nonapplicable labels are excluded and confusion counts refer to the candidate arm, avoiding contamination from previous versions.
+
+Ruling: retain the standard text-only provider API surface for this version — makes token reservations and sandbox boundaries reviewable — media, hosted tools, remote MCP and server-side conversation retrieval require separately designed adapters. Unsupported fields fail closed rather than being silently forwarded.
+
+Review declined to judge paid-provider compatibility/real private-skill quality without operator credentials and fixtures, calibrated semantic judging, NVIDIA integration, distributed execution, browser/MCP fixture provisioning, and hostile public uploads. These remain explicit scope/evidence limits. Linux UID portability is not verified; command grading and all native routes were exercised on this macOS Docker host. No unrelated Docker storage was pruned.
+
+Deferred minor improvements: split the large React screen module as the UI expands; extract package workspaces if independent release boundaries become necessary. No known Critical/Important review finding is left open. No merge, push, or public deployment was performed.

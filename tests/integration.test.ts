@@ -154,3 +154,45 @@ it("stores multiple masked keys in memory and never returns them", async () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+it("retains human reviews while the active run saves later trial results", async () => {
+  const root = mkdtempSync(join(tmpdir(), "eval-review-"));
+  const { app, engine, token } = await createApp({ dataDir: root });
+  const headers = { authorization: `Bearer ${token}` };
+  try {
+    const demo = await engine.demo();
+    const input = {
+      skillId: demo.skill.id,
+      suiteId: demo.suite.id,
+      backend: "mock",
+      mode: "benchmark",
+    };
+    const plan = engine.preview(input);
+    const run = await engine.start({ ...input, previewHash: plan.hash });
+    let current: any;
+    for (let i = 0; i < 100; i++) {
+      current = engine.store.get<any>("runs", run.id);
+      if (current.results.length) break;
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    expect(current.status).toBe("running");
+    const trial = current.results[0];
+    const reviewed = await app.inject({
+      method: "POST",
+      url: `/api/runs/${run.id}/review`,
+      headers,
+      payload: {
+        trialId: trial.id,
+        criterion: trial.scores[0].criterion,
+        verdict: "fail",
+        reason: "Human evidence",
+      },
+    });
+    expect(reviewed.statusCode).toBe(200);
+    await engine.wait(run.id);
+    expect(engine.store.get<any>("runs", run.id).reviews).toHaveLength(1);
+  } finally {
+    await app.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

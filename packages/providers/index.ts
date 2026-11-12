@@ -160,6 +160,116 @@ export async function createRelay(
         }
         const body = JSON.parse(Buffer.concat(chunks).toString());
         if (body.model !== g.model) return send(res, 403, "Model not allowed");
+        // Explicit text/tool API contracts prevent provider-side execution,
+        // remote state retrieval, and pricing modes outside our reservation.
+        const commonFields = [
+          "model",
+          "tools",
+          "tool_choice",
+          "stream",
+          "temperature",
+          "top_p",
+          "metadata",
+          "service_tier",
+        ];
+        const fields = new Set([
+          ...commonFields,
+          ...(profile.provider === "anthropic"
+            ? [
+                "messages",
+                "system",
+                "max_tokens",
+                "stop_sequences",
+                "top_k",
+                "thinking",
+                "output_config",
+                "cache_control",
+                "context_management",
+              ]
+            : path === "/v1/responses"
+              ? [
+                  "input",
+                  "instructions",
+                  "client_metadata",
+                  "parallel_tool_calls",
+                  "reasoning",
+                  "text",
+                  "stream_options",
+                  "max_output_tokens",
+                  "store",
+                  "include",
+                  "prompt_cache_key",
+                  "prompt_cache_retention",
+                  "safety_identifier",
+                  "truncation",
+                ]
+              : [
+                  "messages",
+                  "max_tokens",
+                  "max_completion_tokens",
+                  "n",
+                  "stop",
+                  "frequency_penalty",
+                  "presence_penalty",
+                  "seed",
+                  "response_format",
+                  "parallel_tool_calls",
+                  "stream_options",
+                  "store",
+                  "reasoning_effort",
+                  "user",
+                ]),
+        ]);
+        if (Object.keys(body).some((key) => !fields.has(key)))
+          return send(
+            res,
+            403,
+            "Request field not allowed: " +
+              Object.keys(body)
+                .filter((key) => !fields.has(key))
+                .map((key) => key.replace(/[^a-zA-Z0-9_]/g, "").slice(0, 80))
+                .join(", "),
+          );
+        if (
+          body.context_management &&
+          (!Array.isArray(body.context_management.edits) ||
+            body.context_management.edits.some(
+              (edit: any) =>
+                ![
+                  "clear_tool_uses_20250919",
+                  "clear_thinking_20251015",
+                ].includes(edit?.type),
+            ))
+        )
+          return send(res, 403, "Context edit not allowed");
+        const hasMedia = (value: any): boolean => {
+          if (!value || typeof value !== "object") return false;
+          if (
+            [
+              "image",
+              "document",
+              "input_image",
+              "input_audio",
+              "image_url",
+              "audio",
+              "video",
+              "input_file",
+            ].includes(value.type)
+          )
+            return true;
+          return Object.values(value).some(hasMedia);
+        };
+        if ([body.input, body.messages, body.system].some(hasMedia))
+          return send(res, 403, "Only text content allowed");
+        if (body.n !== undefined && body.n !== 1)
+          return send(res, 403, "Only one completion allowed");
+        if (
+          body.service_tier !== undefined &&
+          body.service_tier !==
+            (profile.provider === "openai" ? "default" : "standard")
+        )
+          return send(res, 403, "Pricing tier not allowed");
+
         if (g.requests >= 20)
           return send(res, 429, "Trial request quota exceeded");
         const allowedTools = (tools: any[]): boolean =>

@@ -10,7 +10,7 @@ npm run build
 npm run test:e2e
 ```
 
-Vitest kiểm schemas/planning, immutable snapshots, grading, candidate/baseline metrics, API auth/workflows, profile secrecy, quotas, routing và Promptfoo public assertions. HTTP tests dùng server thật trên loopback và fake upstream. E2E dùng service/UI thật, mock execution.
+33 tests Vitest kiểm schemas/planning, immutable snapshots, grading, candidate/baseline metrics, API auth/workflows, profile secrecy, quotas, routing và Promptfoo public assertions. HTTP tests dùng server thật trên loopback và fake upstream. E2E dùng service/UI thật, mock execution.
 
 Máy này dùng Chrome đã cài. Trên CI/máy chưa có Chrome:
 
@@ -44,6 +44,10 @@ Chưa có provider-live credential do người dùng cung cấp trong phiên xâ
 
 ## Report interpretation
 
-Outcome pass rate là candidate quality; baseline failures không làm candidate bị kết luận fail. Coverage bao gồm scheduled trials và có counts infra/cancelled/unscored. Lift chỉ dùng paired case data; CI trên sample nhỏ không được biến thành chứng minh cải thiện. Cost missing giữ unknown.
+Outcome pass rate là candidate quality; baseline failures không làm candidate bị kết luận fail. Coverage bao gồm scheduled trials và có counts infra/cancelled/unscored. Lift chỉ dùng paired case data; CI trên sample nhỏ không được biến thành chứng minh cải thiện. Cost missing giữ unknown. Candidate không có scored outcome → success rate unknown và inconclusive; activation không có nhãn không tham gia confusion matrix. Nhận xét human trong lúc chạy được giữ sau khi hoàn tất.
 
 Thêm những failure thực tế đã làm sạch dữ liệu thành cases; duyệt expectations trước khi dùng. Không gắn một model judge trả phí vào mọi phiên agent làm việc thực tế.
+
+## Final branch review
+
+Independent read-only review found five Important issues; all received regression coverage and fixes. Details and retained limitations are recorded in [implementation-ledger.md](implementation-ledger.md#final-review-and-rulings). Relay accepts only supported text API fields, one completion and standard pricing; remote MCP/media/server compaction are rejected before upstream dispatch. Native simulated-provider checks were rerun after this policy change.

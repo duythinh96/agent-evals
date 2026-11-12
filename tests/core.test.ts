@@ -188,3 +188,37 @@ describe("grading and measurement", () => {
     ).toThrow();
   });
 });
+
+it("does not invent candidate quality from baseline-only evidence", () => {
+  const m = aggregate(
+    [
+      { id: "b", caseId: "c", arm: "no-skill", status: "pass", scores: [] },
+    ] as any,
+    1,
+  );
+  expect(m.successRate).toBeNull();
+  expect(m.conclusion).toBe("inconclusive");
+});
+it("excludes unlabeled and previous-arm activation from candidate confusion counts", () => {
+  const results = [
+    {
+      arm: "candidate",
+      activation: true,
+      scores: [gradeActivation(undefined, true, "candidate")],
+    },
+    {
+      arm: "previous",
+      activation: true,
+      scores: [gradeActivation(false, true, "previous")],
+    },
+    {
+      arm: "candidate",
+      activation: true,
+      scores: [gradeActivation(true, true, "candidate")],
+    },
+  ].map((r, i) => ({ ...r, id: String(i), caseId: String(i), status: "pass" }));
+  const m = aggregate(results as any, 3);
+  expect(m.activation.fp).toBe(0);
+  expect(m.activation.tp).toBe(1);
+  expect(m.activation.precision).toBe(1);
+});

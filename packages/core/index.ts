@@ -126,8 +126,9 @@ export function aggregate(results: Result[], scheduled: number): Metrics {
     precision: null as number | null,
     recall: null as number | null,
   };
-  for (const r of results.filter((r) => r.arm !== "no-skill")) {
+  for (const r of results.filter((r) => r.arm === "candidate")) {
     const s = r.scores?.find((s) => s.criterion === "activation");
+    if (s?.verdict === "not_applicable") continue;
     if (!s || s.verdict === "unscored") {
       activation.unknown++;
       continue;
@@ -156,8 +157,7 @@ export function aggregate(results: Result[], scheduled: number): Metrics {
     ).length,
     unscored: results.filter((r) => r.status === "unscored").length,
     coverage,
-    successRate:
-      arms.candidate?.rate ?? (scored.length ? passed / scored.length : null),
+    successRate: arms.candidate?.rate ?? null,
     costUsd:
       results.length &&
       results.every((r) => r.costUsd !== null && r.costUsd !== undefined)
@@ -170,7 +170,7 @@ export function aggregate(results: Result[], scheduled: number): Metrics {
       : null,
     pairedCases: pairs.length,
     conclusion:
-      coverage < 0.95
+      coverage < 0.95 || !arms.candidate
         ? "inconclusive"
         : scored.some((r) => r.arm === "candidate" && r.status === "fail")
           ? "fail"

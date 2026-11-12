@@ -165,15 +165,21 @@ export class Engine {
     if (job) job.controller.abort();
     else throw Error("Run không đang hoạt động");
   }
+  private persistRun(run: Run) {
+    // Synchronous read/write in the single owning service preserves reviews
+    // appended through the API since the last trial completed.
+    run.reviews = this.store.get<Run>("runs", run.id).reviews;
+    this.store.put("runs", run.id, run);
+  }
   async execute(run: Run, signal: AbortSignal) {
     if (signal.aborted) {
       run.status = "cancelled";
       run.completedAt = new Date().toISOString();
-      this.store.put("runs", run.id, run);
+      this.persistRun(run);
       return;
     }
     run.status = "running";
-    this.store.put("runs", run.id, run);
+    this.persistRun(run);
     let quota: Quota | undefined;
     try {
       if (run.executionBackend !== "mock") {
@@ -281,7 +287,7 @@ export class Engine {
           for (const e of result.events) e.text = this.profiles.redact(e.text);
           run.results.push(result);
           run.metrics = aggregate(run.results, run.plan.trials.length);
-          this.store.put("runs", run.id, run);
+          this.persistRun(run);
         }
       };
       await Promise.all([worker(), worker()]);
@@ -294,7 +300,7 @@ export class Engine {
       run.metrics = aggregate(run.results, run.plan.trials.length);
       if (quota && quota.unknown) run.metrics.costUsd = null;
       else if (quota) run.metrics.costUsd = quota.spent;
-      this.store.put("runs", run.id, run);
+      this.persistRun(run);
     }
   }
   async mock(plan: Plan, trial: Trial, signal: AbortSignal): Promise<Result> {

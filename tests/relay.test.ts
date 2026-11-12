@@ -194,3 +194,79 @@ it("keeps upstream secrets out of public profiles and revokes grants", async () 
     await relay.close();
   }
 });
+
+it("rejects remote MCP, extra completions and non-text metered output before dispatch", async () => {
+  const profiles = new Profiles();
+  let sent = 0;
+  const relay = await createRelay(profiles, {
+    testUpstream: async () => {
+      sent++;
+      return new Response("{}");
+    },
+  });
+  try {
+    for (const [provider, path, extra] of [
+      [
+        "anthropic",
+        "/v1/messages",
+        {
+          mcp_servers: [
+            { type: "url", url: "https://example.com/mcp", name: "remote" },
+          ],
+        },
+      ],
+      ["openai", "/v1/chat/completions", { n: 100 }],
+      [
+        "openai",
+        "/v1/chat/completions",
+        {
+          modalities: ["text", "audio"],
+          audio: { voice: "alloy", format: "wav" },
+        },
+      ],
+      [
+        "anthropic",
+        "/v1/messages",
+        { context_management: { edits: [{ type: "compact_20260112" }] } },
+      ],
+      [
+        "openai",
+        "/v1/responses",
+        {
+          input: [
+            {
+              role: "user",
+              content: [
+                { type: "input_image", image_url: "https://example.com/image" },
+              ],
+            },
+          ],
+        },
+      ],
+    ] as const) {
+      const p = profiles.add({
+        name: "Policy",
+        provider,
+        model: "test",
+        apiKey: "test-secret-value",
+        inputUsdPerMillion: 1,
+        outputUsdPerMillion: 1,
+      });
+      const g = relay.grant(p.id, "test", 1, 30);
+      const response = await fetch(relay.url + path, {
+        method: "POST",
+        headers: { authorization: `Bearer ${g.token}` },
+        body: JSON.stringify({
+          model: "test",
+          messages: [],
+          max_tokens: 10,
+          ...extra,
+        }),
+      });
+      expect(response.status).toBe(403);
+    }
+    expect(sent).toBe(0);
+  } finally {
+    await relay.close();
+  }
+});

@@ -2046,7 +2046,7 @@ function RunDetail({
           icon={CheckCheck}
           label="OUTCOME PASS RATE"
           value={pct(m.successRate)}
-          note={`${m.passed} pass / ${m.scored} scored`}
+          note={`${m.arms.candidate?.passed ?? 0} pass / ${m.arms.candidate?.scored ?? 0} candidate scored`}
         />
         <Stat
           icon={Activity}
