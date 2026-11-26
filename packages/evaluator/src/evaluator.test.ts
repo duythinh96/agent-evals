@@ -101,6 +101,11 @@ describe('scoreProcess', () => {
     expect(r.score).toBeCloseTo(2 / 3 - 0.25)
   })
 
+  it('accepts alternative tool names', () => {
+    const alt: ProcessSpec = { order: 'strict', forbidden: [], steps: [{ id: 'w', match: { tool: 'write|edit', argMatches: 'a\\.md' } }] }
+    expect(scoreProcess([call('edit', { path: 'a.md' })], alt)!.score).toBe(1)
+  })
+
   it('floors at zero and returns null without required steps', () => {
     expect(scoreProcess([call('bash', { command: 'rm -rf x' })], spec)!.score).toBe(0)
     expect(scoreProcess([], { order: 'strict', steps: [], forbidden: [] })).toBeNull()

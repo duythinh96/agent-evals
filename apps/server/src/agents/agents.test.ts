@@ -42,3 +42,36 @@ describe('extractJson', () => {
     expect(() => extractJson('nothing')).toThrow()
   })
 })
+
+import { forClaude, forCodex, stripNulls } from './schema.ts'
+import { jsonSchemas } from '@agent-evals/contracts'
+
+describe('schema adapters', () => {
+  it('drops $schema for claude', () => {
+    expect(forClaude(jsonSchemas.generatedPrompts())).not.toHaveProperty('$schema')
+  })
+
+  it('makes every object strict for codex', () => {
+    const s = forCodex(jsonSchemas.extractedSteps()) as Record<string, unknown>
+    const objects: Record<string, unknown>[] = []
+    const walk = (n: unknown) => {
+      if (Array.isArray(n)) return n.forEach(walk)
+      if (n && typeof n === 'object') {
+        const o = n as Record<string, unknown>
+        if (o.type === 'object' && o.properties) objects.push(o)
+        Object.values(o).forEach(walk)
+      }
+    }
+    walk(s)
+    expect(objects.length).toBeGreaterThan(2)
+    for (const o of objects) {
+      expect(o.additionalProperties).toBe(false)
+      expect(o.required).toEqual(Object.keys(o.properties as object))
+    }
+    expect(JSON.stringify(s)).not.toContain('"default"')
+  })
+
+  it('strips nulls before parsing', () => {
+    expect(stripNulls({ a: null, b: [{ c: null, d: 1 }] })).toEqual({ b: [{ d: 1 }] })
+  })
+})

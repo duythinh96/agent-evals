@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { testCase } from '@agent-evals/contracts'
+import { fakeAgent } from '../testing.ts'
+import { effectiveCounts, generatePromptSet, rejectReason } from './promptGenerator.ts'
+
+const EX = new URL('../../../../packages/contracts/examples/', import.meta.url).pathname
+const tc = testCase.parse(JSON.parse(readFileSync(join(EX, 'testsuites/csv-summary-basic/index.json'), 'utf8')))
+const base = { skill: 'csv-summary', skillDir: join(EX, 'skills/csv-summary'), suite: 'csv-summary-basic', suiteDir: join(EX, 'testsuites/csv-summary-basic'), testCase: tc }
+
+describe('prompt generator', () => {
+  it('filters counts by allowedCategories', () => {
+    const t = { ...tc, promptGeneration: { allowedCategories: ['canonical' as const] } }
+    expect(effectiveCounts(t, { canonical: 2, irrelevant: 1, vague: 0 })).toEqual({ canonical: 2 })
+  })
+
+  it('rejects skill names in paraphrases', () => {
+    expect(rejectReason('csv-summary', 'paraphrase', 'Use csv summary please')).toMatch(/tên skill/)
+    expect(rejectReason('csv-summary', 'canonical', 'Summarize it')).toBeNull()
+  })
+
+  it('seed mode uses the seed prompt without calling an agent', async () => {
+    const s = await generatePromptSet({ ...base, counts: { canonical: 3, explicit: 1, irrelevant: 2 }, generator: 'seed', workDir: mkdtempSync(join(tmpdir(), 'pg-')) })
+    expect(s.prompts.map((p) => [p.id, p.expectTrigger])).toEqual([['canonical-1', 'must'], ['explicit-1', 'n/a']])
+    expect(s.prompts[1]!.text.startsWith('/skill:csv-summary ')).toBe(true)
+    expect(s.warnings[0]).toMatch(/irrelevant/)
+  })
+
+  it('validates agent output, retries for missing prompts and assigns expectations', async () => {
+    let call = 0
+    const agent = fakeAgent('claude', (o) => {
+      call++
+      if (call === 1) {
+        expect(o.prompt).toContain('irrelevant × 1')
+        return {
+          structured: {
+            prompts: [
+              { category: 'paraphrase', text: 'Give me an overview of sales.csv in summary.md' },
+              { category: 'paraphrase', text: 'run csv-summary on it' },
+              { category: 'explicit', text: 'summarize sales.csv' },
+              { category: 'edge_input', text: 'Summarize sales.csv', workspaceOverride: [{ path: 'sales.csv', content: '' }] },
+            ],
+          },
+        }
+      }
+      expect(o.prompt).toContain('Already have these')
+      return { finalText: '```json\n{"prompts":[{"category":"irrelevant","text":"Write a haiku about rain"}]}\n```' }
+    })
+    const s = await generatePromptSet({ ...base, counts: { paraphrase: 1, explicit: 1, edge_input: 1, irrelevant: 1 }, generator: 'claude', agents: { claude: agent, codex: agent }, workDir: mkdtempSync(join(tmpdir(), 'pg-')) })
+    expect(s.prompts.map((p) => `${p.id}:${p.expectTrigger}`)).toEqual(['paraphrase-1:must', 'explicit-1:n/a', 'edge_input-1:must', 'irrelevant-1:must_not'])
+    expect(s.prompts[1]!.text).toBe('/skill:csv-summary summarize sales.csv')
+    expect(s.prompts[2]!.workspaceOverride).toEqual([{ path: 'sales.csv', content: '' }])
+    expect(call).toBe(2)
+  })
+
+  it('fails when the agent errors', async () => {
+    const agent = fakeAgent('codex', () => ({ ok: false, error: 'quota' }))
+    await expect(generatePromptSet({ ...base, counts: { canonical: 1 }, generator: 'codex', agents: { claude: agent, codex: agent }, workDir: mkdtempSync(join(tmpdir(), 'pg-')) })).rejects.toThrow('quota')
+  })
+})

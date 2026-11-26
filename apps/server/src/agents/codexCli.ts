@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFil
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runProcess } from '@agent-evals/runner'
+import { forCodex } from './schema.ts'
 import { short, type AgentCliAdapter, type AgentEvent, type AgentRunOptions, type AgentRunResult } from './types.ts'
 
 type Json = Record<string, unknown>
@@ -43,8 +44,9 @@ export const codexCli: AgentCliAdapter = {
   name: 'codex',
   async run(opts): Promise<AgentRunResult> {
     const tmp = mkdtempSync(join(tmpdir(), 'agent-evals-codex-'))
-    const files = { last: join(tmp, 'last.txt'), ...(opts.outputSchema ? { schema: join(tmp, 'schema.json') } : {}) }
-    if (files.schema) writeFileSync(files.schema, JSON.stringify(opts.outputSchema))
+    const schema = opts.outputSchema
+    const files = { last: join(tmp, 'last.txt'), ...(schema ? { schema: join(tmp, 'schema.json') } : {}) }
+    if (files.schema && schema) writeFileSync(files.schema, JSON.stringify(forCodex(schema)))
     if (opts.rawLogFile) writeFileSync(opts.rawLogFile, '')
     let error: string | undefined
     try {

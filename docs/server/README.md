@@ -63,12 +63,33 @@ Luồng tạo suite (`services/suiteGenerator.ts`):
 3. Validate `out/*/index.json`. Còn case lỗi → gọi CLI thêm một lần kèm danh sách lỗi.
 4. Case hợp lệ chuyển vào `data/testsuites/`; trùng tên thì đổi `case` thành `<case>-2`… (giữ quy tắc thư mục = `skill-case`). Thiếu `workspace/` thì tạo rỗng và ghi cảnh báo.
 
+## Bước process (`services/steps.ts`, bảng `skill_steps`)
+
+Cache theo `(skill, hash)`. Thứ tự: cache → parser tất định (`stepsParser.ts`) → agent CLI (chỉ đọc, schema `extractedSteps`).
+
+- Parser lấy danh sách đánh số đầu tiên ≥ 2 mục (ưu tiên dưới heading Steps/Workflow/Bước/Quy trình, bỏ code fence). Mỗi mục: script trong `code` → `bash`; tệp + động từ ghi → `write|edit`; tệp + động từ đọc → `read`; lệnh trong `code` → `bash`; "reply/trả lời…" bị bỏ. Có mục không ánh xạ được → trả null.
+- Mặc định `strict`; `partial` khi skill ghi "any order"/"không cần theo thứ tự".
+- Upload skill chỉ chạy parser (miễn phí). Agent CLI chạy khi bấm trên trang Skill hoặc lúc TEST nếu chưa có bước.
+- `normalizeRegexes` gộp backslash escape thừa mà agent hay sinh ra.
+- Route: `GET/PUT /api/skills/:name/steps`, `POST /api/skills/:name/steps/extract` (`{ cli: "parser"|"claude"|"codex" }`, job `steps-extract`).
+
+## Sinh prompt (`services/promptGenerator.ts`)
+
+Mỗi lần TEST, mỗi case: gửi SKILL.md, prompt gốc, `promptGeneration`, danh sách tệp workspace và hướng dẫn từng loại (`src/prompts/prompt-guide.md`) cho Claude/Codex ở chế độ chỉ đọc với schema `generatedPrompts`.
+
+- Số lượng theo loại người dùng chọn, lọc theo `allowedCategories` của case.
+- Loại bỏ: paraphrase/noisy/vague nhắc tên skill, loại khác bắt đầu `/skill:`, trùng lặp. `explicit` tự thêm tiền tố `/skill:<name>`. `expectTrigger` gán theo loại, không tin agent.
+- Thiếu thì hỏi lại một lần (kèm danh sách đã có), vẫn thiếu thì ghi cảnh báo.
+- Chế độ `seed`: không gọi agent; dùng prompt gốc (canonical) và `/skill:<name> <prompt gốc>` (explicit).
+
 ## Agent CLI (`src/agents/`)
 
 | CLI | Lệnh | Kết quả cuối |
 | --- | --- | --- |
 | Claude Code | `claude -p --output-format stream-json --verbose --no-session-persistence --strict-mcp-config --tools … --permission-mode … [--append-system-prompt] [--json-schema]`, prompt qua stdin | Sự kiện `result` (`result`, `structured_output`) |
 | Codex | `codex exec --json --ephemeral --skip-git-repo-check -C <cwd> -s workspace-write\|read-only -o <file> [--output-schema <file>] -`, prompt qua stdin | Tệp `-o` |
+
+Schema output: Claude bỏ `$schema` (`forClaude`); Codex cần dạng strict (`forCodex`: mọi object `additionalProperties: false`, mọi khóa required, khóa tùy chọn thành `anyOf [x, null]`, bỏ `default`), kết quả bỏ null (`stripNulls`) trước khi parse.
 
 Log thô của CLI lưu `.tmp/jobs/<id>/agent-*.jsonl`. `extractJson()` lấy JSON từ câu trả lời (bỏ code fence).
 

@@ -14,8 +14,9 @@ export interface ProcessResult {
 
 export const FORBIDDEN_PENALTY = 0.25
 
+/** `tool` là tên tool, `*`, hoặc nhiều tên ngăn bởi `|` (ví dụ `write|edit`). */
 export function matches(call: ObservedCall, m: StepMatcher): boolean {
-  if (m.tool !== '*' && m.tool !== call.name) return false
+  if (m.tool !== '*' && !m.tool.split('|').includes(call.name)) return false
   if (!m.argMatches) return true
   return new RegExp(m.argMatches).test(call.argsText)
 }

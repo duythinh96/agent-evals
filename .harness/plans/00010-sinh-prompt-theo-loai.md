@@ -1,7 +1,7 @@
 ---
 title: "Sinh prompt theo loại và trích bước từ SKILL.md"
 description: "Dùng Claude/Codex sinh bộ prompt mới mỗi lần TEST theo loại và số lượng người dùng chọn; trích bước process từ SKILL.md thành JSON steps."
-state: planned
+state: reviewable
 status: idle
 modules: [server, web]
 depends_on: ["00007"]
@@ -68,17 +68,24 @@ npm test -w apps/server
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có. Giữ đủ 10 loại prompt; đặt số lượng 0 để bỏ loại.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Unit: parser (skill mẫu → bash/bash/write strict; ưu tiên heading Workflow; prose → null; "any order" → partial), cache theo hash, fallback agent, route steps (parser job, sửa tay có validate), generator (lọc `allowedCategories`, chế độ seed, loại bỏ/tự sửa explicit, hỏi lại lần 2, agent lỗi), schema adapter Claude/Codex, `normalizeRegexes`. Server 46 test pass.
+- Live (`generation.live.test.ts`): Claude sinh 6 prompt đủ 6 loại (có tiếng Việt, không dấu, `edge_input` kèm ghi đè tệp); Codex trích 3 bước `validate.sh → summarize.mjs → write summary.md` strict.
+- Lỗi phát hiện khi chạy live và đã sửa: Claude từ chối `$schema` draft 2020-12; Codex strict cần `additionalProperties: false` + mọi khóa required; Codex escape regex thừa (do ví dụ trong hướng dẫn) → sửa hướng dẫn + chuẩn hóa.
+- Điều chỉnh: thêm `write|edit` (nhiều tool) cho matcher của evaluator; upload chỉ chạy parser, không tự gọi agent (tránh tốn token ngoài ý muốn); prompt set lưu trong bảng `runs`/`prompt_sets` ở 00011 thay vì tạo bảng ở plan này.
 
 ## Feedback
 

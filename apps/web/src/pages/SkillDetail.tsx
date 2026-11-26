@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
+import { StepsPanel } from '../components/StepsPanel.tsx'
 import { useApi } from '../hooks/useApi.ts'
 import type { SkillSummary } from './Skills.tsx'
 
@@ -62,7 +63,7 @@ export function SkillDetailPage() {
           <pre style={{ maxHeight: 600 }}>{file?.text ?? data.content}</pre>
         </div>
       </div>
-      <div id="steps" />
+      <StepsPanel skill={name} />
     </section>
   )
 }

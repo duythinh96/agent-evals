@@ -18,4 +18,11 @@ export const MIGRATIONS: string[] = [
     finished_at TEXT
   );
   CREATE INDEX jobs_kind_created ON jobs (kind, created_at DESC);`,
+  `CREATE TABLE skill_steps (
+    skill TEXT NOT NULL,
+    skill_hash TEXT NOT NULL,
+    data TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (skill, skill_hash)
+  );`,
 ]

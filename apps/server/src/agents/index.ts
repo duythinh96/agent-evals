@@ -2,6 +2,7 @@ import type { AgentCli } from '@agent-evals/contracts'
 import { claudeCli } from './claudeCli.ts'
 import { codexCli } from './codexCli.ts'
 import type { AgentCliAdapter } from './types.ts'
+import { stripNulls } from './schema.ts'
 
 export type AgentRegistry = Record<AgentCli, AgentCliAdapter>
 
@@ -22,3 +23,9 @@ export function extractJson(text: string): unknown {
 }
 
 export * from './types.ts'
+export * from './schema.ts'
+
+/** JSON có cấu trúc từ kết quả CLI (structured_output hoặc text), đã bỏ null của trường tùy chọn. */
+export function agentJson(r: { structured?: unknown; finalText: string }): unknown {
+  return stripNulls(r.structured ?? extractJson(r.finalText))
+}

@@ -1,5 +1,6 @@
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { runProcess } from '@agent-evals/runner'
+import { forClaude } from './schema.ts'
 import { short, type AgentCliAdapter, type AgentEvent, type AgentRunOptions, type AgentRunResult } from './types.ts'
 
 type Json = Record<string, unknown>
@@ -41,7 +42,7 @@ export function claudeArgs(opts: AgentRunOptions): string[] {
   const args = ['-p', '--output-format', 'stream-json', '--verbose', '--no-session-persistence', '--strict-mcp-config', '--tools', tools]
   args.push('--permission-mode', opts.mode === 'write' ? 'acceptEdits' : 'default')
   if (opts.systemPrompt) args.push('--append-system-prompt', opts.systemPrompt)
-  if (opts.outputSchema) args.push('--json-schema', JSON.stringify(opts.outputSchema))
+  if (opts.outputSchema) args.push('--json-schema', JSON.stringify(forClaude(opts.outputSchema)))
   return args
 }
 
