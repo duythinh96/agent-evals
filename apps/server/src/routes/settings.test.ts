@@ -31,6 +31,19 @@ describe('settings routes', () => {
     expect(after).toMatchObject({ auth: { present: false }, envKeys: [] })
   })
 
+  it('masks secrets in models.json and keeps them on save', async () => {
+    const ctx = createTestContext()
+    const app = createApp(ctx)
+    await app.request('/api/settings', json({ models: { providers: { p: { baseUrl: 'http://x', apiKey: 'sk-real', headers: { Authorization: 'Bearer t' } } } } }))
+    const view = await (await app.request('/api/settings')).json()
+    expect(JSON.stringify(view)).not.toContain('sk-real')
+    expect(view.models.providers.p).toEqual({ baseUrl: 'http://x', apiKey: '********', headers: { Authorization: '********' } })
+    view.models.providers.p.baseUrl = 'http://y'
+    await app.request('/api/settings', json({ models: view.models }))
+    const saved = JSON.parse(readFileSync(join(ctx.paths.piConfigDir, 'models.json'), 'utf8'))
+    expect(saved.providers.p).toEqual({ baseUrl: 'http://y', apiKey: 'sk-real', headers: { Authorization: 'Bearer t' } })
+  })
+
   it('rejects invalid runner config with field errors', async () => {
     const ctx = createTestContext()
     const res = await createApp(ctx).request('/api/settings', json({ runner: { piVersion: '' } }))

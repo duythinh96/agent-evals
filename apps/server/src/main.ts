@@ -34,6 +34,8 @@ const app = createApp(ctx)
 startJanitor(ctx)
 
 // Bản build của web (npm start). Khi dev, Vite phục vụ UI và proxy /api.
+// API không tồn tại trả JSON 404, không rơi xuống index.html của SPA.
+app.all('/api/*', (c) => c.json({ error: 'Không có API này' }, 404))
 if (existsSync(paths.webDist)) {
   const root = relative(process.cwd(), paths.webDist)
   app.use('/*', serveStatic({ root }))

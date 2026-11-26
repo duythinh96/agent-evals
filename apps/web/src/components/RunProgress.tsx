@@ -18,7 +18,16 @@ export function TriggerCell({ t }: { t: TrialResult }) {
   return <span className={`badge ${ok ? 'ok' : 'bad'}`}>{t.triggered ? 'có' : 'không'}</span>
 }
 
+/** Prompt "không được gọi skill" không có khái niệm thành công/process: chỉ chấm trigger. */
+export const notApplicable = (t: TrialResult) => t.expectTrigger === 'must_not'
+
+export function ProcessCell({ t }: { t: TrialResult }) {
+  if (notApplicable(t) || !t.process) return <span className="muted">—</span>
+  return <>{Math.round(t.process.score * 100)}%</>
+}
+
 export function SuccessCell({ t }: { t: TrialResult }) {
+  if (notApplicable(t)) return <span className="muted" title="Loại prompt này chỉ chấm trigger">không áp dụng</span>
   if (t.success === null) return <span className="muted">—</span>
   return <span className={`badge ${t.success ? 'ok' : 'bad'}`}>{t.success ? 'đạt' : 'trượt'}</span>
 }
@@ -64,7 +73,7 @@ export function RunProgress({ runId }: { runId: string }) {
                 <td><TrialStatus t={t} /></td>
                 <td><TriggerCell t={t} /></td>
                 <td><SuccessCell t={t} /></td>
-                <td>{t.process ? `${Math.round(t.process.score * 100)}%` : '—'}</td>
+                <td><ProcessCell t={t} /></td>
                 <td>{secs(t.durationMs)}</td>
                 <td>{usd(t.usage.costUsd)}</td>
               </tr>

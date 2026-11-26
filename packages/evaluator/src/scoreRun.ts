@@ -84,10 +84,11 @@ export function scoreTrials(trials: TrialResult[]): Scores {
   }
 }
 
+/** Phân rã: success/process chỉ tính trên loại prompt áp dụng tiêu chí đó (prompt không liên quan không có "thành công"). */
 function breakdown(trials: TrialResult[]): BreakdownRow {
-  const succ = trials.filter((t) => t.success !== null && t.status !== 'cancelled')
+  const succ = trials.filter((t) => counts(t, 'success') && t.success !== null && t.status !== 'cancelled')
   const trig = trials.filter((t) => !infra(t) && (t.expectTrigger === 'must' || t.expectTrigger === 'must_not'))
-  const proc = trials.filter((t) => t.process !== null && !infra(t))
+  const proc = trials.filter((t) => counts(t, 'process') && t.process !== null && !infra(t))
   return {
     trials: trials.length,
     success: succ.length ? round1((succ.filter((t) => t.success).length / succ.length) * 100) : null,

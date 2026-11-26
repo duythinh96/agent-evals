@@ -39,3 +39,10 @@ Xếp loại: A ≥ 90 · B ≥ 80 · C ≥ 70 · D ≥ 60 · F
 ```
 
 Trial lỗi hạ tầng (container, timeout) tính là không đạt success nhưng bị loại khỏi trigger. Success rate và trigger rate kèm khoảng tin cậy Wilson 95%; mẫu nhỏ thì khoảng rộng, đọc thận trọng.
+
+## Đọc report
+
+- **Run gần nhất** và **Gộp toàn bộ run**: điểm tổng, xếp loại, 5 tiêu chí (n, khoảng tin cậy), success rate, trigger rate, false positive, độ ổn định giữa các lần lặp.
+- **Xu hướng**: điểm tổng theo từng run; hover xem model và hash skill. Chỉ so các run cùng model và cùng hash skill mới công bằng.
+- **Theo loại prompt / theo case**: success và process chỉ tính trên loại áp dụng tiêu chí đó; loại "không được gọi" chỉ có cột trigger.
+- **Trial**: prompt, kỳ vọng trigger và tool call đọc `SKILL.md` (nếu có), check thành công, bước khớp/thiếu, chuỗi tool call, câu trả lời cuối, log đầy đủ khi `.tmp` còn.

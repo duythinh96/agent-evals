@@ -27,6 +27,8 @@ Code: `apps/server/`. Chạy bằng `tsx` trên Node 24, nghe `127.0.0.1:${AGENT
 | `env.json` | Biến môi trường truyền vào `docker exec -e`, quyền 0600. API chỉ trả tên biến |
 | `runner.json` | Cấu hình image và chạy (schema `runnerConfig`); thiếu thì dùng `defaultRunnerConfig()` |
 
+Secret trong `settings.json`/`models.json` (chuỗi có khóa chứa key, token, secret, password, authorization, credential) trả về UI dạng `********`; khi lưu, giá trị `********` được thay lại bằng secret cũ (`maskSecrets`/`restoreSecrets`).
+
 "Nhập từ host" copy `settings.json`, `models.json` (và `auth.json` khi chọn) từ `~/.pi/agent` (hoặc `PI_CODING_AGENT_DIR`), đồng thời ghim phiên bản Pi trong `runner.json` theo `pi --version` của máy.
 
 ## API
@@ -95,6 +97,10 @@ Luồng mỗi run:
 5. `scoreRun` → cập nhật `runs` (`env.model` lấy từ log Pi). Hủy: không nhận trial mới, trial đang chạy dừng, run `cancelled` giữ phần đã có.
 
 Route khác: `GET /api/runs?skill=`, `GET /api/runs/:id` (run + prompt sets + trials), `POST /api/runs/:id/cancel`, `DELETE /api/runs/:id`, `GET /api/runs/:id/trials/:trialId`, `GET /api/runs/:id/trials/:trialId/log?file=events|stderr|changes` (404 khi `.tmp` đã dọn).
+
+## Report
+
+`GET /api/reports` (mỗi skill: run gần nhất xong, số run, tổng chi phí), `GET /api/reports/:skill` (`aggregateSkill`: điểm run gần nhất, điểm gộp mọi trial của các run đã xong, xu hướng, các run), `GET /api/reports/runs/:id/trials.csv`.
 
 ## Agent CLI (`src/agents/`)
 

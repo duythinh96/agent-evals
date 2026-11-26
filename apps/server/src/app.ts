@@ -7,6 +7,7 @@ import { settingsRoutes } from './routes/settings.ts'
 import { skillRoutes } from './routes/skills.ts'
 import { suiteRoutes } from './routes/suites.ts'
 import { runRoutes } from './routes/runs.ts'
+import { reportRoutes } from './routes/reports.ts'
 import { systemRoutes } from './routes/system.ts'
 
 export function createApp(ctx: AppContext): Hono {
@@ -30,6 +31,7 @@ export function createApp(ctx: AppContext): Hono {
   app.route('/api/skills', skillRoutes(ctx))
   app.route('/api/suites', suiteRoutes(ctx))
   app.route('/api/runs', runRoutes(ctx))
+  app.route('/api/reports', reportRoutes(ctx))
 
   return app
 }

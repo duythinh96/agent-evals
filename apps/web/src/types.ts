@@ -13,4 +13,5 @@ export type {
   SkillSteps,
   PromptSet,
   BreakdownRow,
+  RunTotals,
 } from '@agent-evals/contracts'

@@ -13,6 +13,29 @@ import { HttpError } from '../http.ts'
 
 const file = (dir: string, name: string) => join(dir, name)
 
+/** Giá trị thay cho secret khi trả về UI; khi lưu, giá trị này được thay lại bằng secret cũ. */
+export const SECRET_MASK = '********'
+const SECRET_KEY = /key|token|secret|password|authorization|credential/i
+
+/** Che giá trị chuỗi của khóa trông giống secret (apiKey, headers.Authorization…). */
+export function maskSecrets(v: unknown, key = ''): unknown {
+  if (typeof v === 'string') return SECRET_KEY.test(key) && v !== '' ? SECRET_MASK : v
+  if (Array.isArray(v)) return v.map((x) => maskSecrets(x, key))
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, maskSecrets(x, SECRET_KEY.test(key) ? key : k)]))
+  return v
+}
+
+/** Thay SECRET_MASK trong bản mới bằng giá trị cùng vị trí của bản cũ. */
+export function restoreSecrets(next: unknown, prev: unknown): unknown {
+  if (next === SECRET_MASK) return typeof prev === 'string' ? prev : next
+  if (Array.isArray(next)) return next.map((x, i) => restoreSecrets(x, Array.isArray(prev) ? prev[i] : undefined))
+  if (next && typeof next === 'object') {
+    const p = prev && typeof prev === 'object' ? (prev as Record<string, unknown>) : {}
+    return Object.fromEntries(Object.entries(next).map(([k, x]) => [k, restoreSecrets(x, p[k])]))
+  }
+  return next
+}
+
 function readJsonFile(path: string): unknown {
   try {
     return JSON.parse(readFileSync(path, 'utf8'))
@@ -48,8 +71,8 @@ export function readPiConfig(dir: string): Omit<PiConfigView, 'imageExists'> {
   const models = file(dir, 'models.json')
   const runner = readRunnerConfig(dir)
   return {
-    settings: readSettings(dir),
-    models: existsSync(models) ? piSettingsJson.parse(readJsonFile(models)) : null,
+    settings: maskSecrets(readSettings(dir)) as Record<string, unknown>,
+    models: existsSync(models) ? (maskSecrets(piSettingsJson.parse(readJsonFile(models))) as Record<string, unknown>) : null,
     runner,
     auth: { present: existsSync(file(dir, 'auth.json')) },
     envKeys: readEnvKeys(dir),
@@ -59,9 +82,10 @@ export function readPiConfig(dir: string): Omit<PiConfigView, 'imageExists'> {
 
 export function updatePiConfig(dir: string, u: PiConfigUpdate): void {
   mkdirSync(dir, { recursive: true })
-  if (u.settings) writeJson(file(dir, 'settings.json'), u.settings)
+  const prevJson = (name: string) => (existsSync(file(dir, name)) ? readJsonFile(file(dir, name)) : undefined)
+  if (u.settings) writeJson(file(dir, 'settings.json'), restoreSecrets(u.settings, prevJson('settings.json')))
   if (u.models === null) rmSync(file(dir, 'models.json'), { force: true })
-  else if (u.models) writeJson(file(dir, 'models.json'), u.models)
+  else if (u.models) writeJson(file(dir, 'models.json'), restoreSecrets(u.models, prevJson('models.json')), 0o600)
   if (u.runner) writeJson(file(dir, 'runner.json'), u.runner)
   if (u.auth === null) rmSync(file(dir, 'auth.json'), { force: true })
   else if (typeof u.auth === 'string') {

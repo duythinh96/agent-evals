@@ -203,6 +203,8 @@ describe('scoreRun', () => {
     expect(scores.grade).toMatch(/[A-F]/)
     expect(totals).toMatchObject({ trials: 7, errors: 1 })
     expect(byCategory.canonical!.trials).toBe(3)
+    // Loại không tính success/process thì phân rã để trống thay vì 0%.
+    expect(byCategory.irrelevant).toMatchObject({ success: null, process: null, triggerOk: 100 })
   })
 
   it('re-normalizes weights when criteria are missing', () => {

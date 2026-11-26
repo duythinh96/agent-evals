@@ -1,7 +1,7 @@
 ---
 title: "Report theo skill"
 description: "Trang tổng hợp theo skill (điểm 5 tiêu chí, xu hướng, so sánh run), trang chi tiết run và trial với bằng chứng."
-state: planned
+state: reviewable
 status: idle
 modules: [server, web]
 depends_on: ["00011"]
@@ -55,16 +55,24 @@ npm test
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Unit `reports.test.ts`: danh sách skill, xu hướng 2 run, điểm gộp (success 50%, trigger 50%), CSV có escape dấu phẩy/ngoặc kép, 404. `npm test` 104 pass.
+- Chạy bản build (`npm start` với thư mục dữ liệu của lần e2e) và chụp bằng Chrome headless: Reports/skill, run, trial, Test, Settings render đúng dữ liệu thật.
+- Sửa sau khi xem UI: (1) phân rã theo loại/case chỉ tính success/process trên loại áp dụng (trước đó prompt "không liên quan" hiện 0%); (2) trial "không được gọi" hiện "không áp dụng" cho Success/Process; (3) trang Settings hiện nguyên `apiKey` trong models.json → che bằng `********`, lưu lại giữ secret cũ; (4) `/api/*` không tồn tại trả JSON 404 thay vì index.html.
+- Biểu đồ xu hướng một series SVG có hover; bảng run bên dưới là bản dạng bảng của cùng dữ liệu.
+- Chưa xác minh: xu hướng với ≥ 2 run thật (mới có 1 run e2e), thao tác click trên trình duyệt thật.
 
 ## Feedback
 
