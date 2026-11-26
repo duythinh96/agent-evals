@@ -3,7 +3,7 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, relative } from 'node:path'
-import { Docker } from '@agent-evals/runner'
+import { Docker, readImageMeta, runTrial } from '@agent-evals/runner'
 import { defaultAgents } from './agents/index.ts'
 import { createApp } from './app.ts'
 import type { AppContext } from './context.ts'
@@ -26,6 +26,8 @@ const ctx: AppContext = {
   docker: new Docker(),
   agents: defaultAgents,
   activeRuns: new Set(),
+  runTrial,
+  imageMeta: readImageMeta,
   hostPiDir: process.env.PI_CODING_AGENT_DIR ?? join(homedir(), '.pi', 'agent'),
 }
 const app = createApp(ctx)

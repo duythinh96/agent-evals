@@ -1,7 +1,7 @@
 ---
 title: "Trang Test và điều phối run"
 description: "Trang Test chọn case (lọc theo skill), số prompt mỗi loại, số lần lặp; RunOrchestrator sinh prompt, chạy trial song song trong Docker, chấm và ghi report."
-state: planned
+state: reviewable
 status: idle
 modules: [server, web]
 depends_on: ["00007", "00008", "00009", "00010"]
@@ -71,17 +71,24 @@ npx vitest run apps/server/src/e2e.live.test.ts
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Unit (`runOrchestrator.test.ts`, trial giả dùng JSONL theo cấu trúc Pi): run đầy đủ (prompt set, 4 trial, env, điểm A, log trial), giới hạn song song = 2, thiếu image → run `failed` có hướng dẫn, input sai → 400/404, hủy giữa chừng → `cancelled` giữ trial đã có. `npm test` 102 pass.
+- Live `e2e.live.test.ts` (30 giây): build image → upload skill qua API → Claude sinh 3 prompt (canonical tiếng Việt, paraphrase tiếng Anh, irrelevant) → 3 container Pi chạy song song → điểm 95.4 (A): success 100% (2/2), trigger recall 100% / specificity 100%, process 83.3 (paraphrase bỏ một bước), efficiency 100; không còn container.
+- Sửa sau e2e: `env.model` lấy model thật từ log Pi (`trialResult.model`) vì `settings.json` có thể bị Pi phân giải sang model khác.
+- Chưa xác minh bằng trình duyệt: thao tác UI trang Test và hủy từ UI.
 
 ## Feedback
 

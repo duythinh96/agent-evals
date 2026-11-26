@@ -82,6 +82,20 @@ Mỗi lần TEST, mỗi case: gửi SKILL.md, prompt gốc, `promptGeneration`, 
 - Thiếu thì hỏi lại một lần (kèm danh sách đã có), vẫn thiếu thì ghi cảnh báo.
 - Chế độ `seed`: không gọi agent; dùng prompt gốc (canonical) và `/skill:<name> <prompt gốc>` (explicit).
 
+## Run (`services/runOrchestrator.ts`, bảng `runs`, `trials`, `prompt_sets`)
+
+`POST /api/runs` body `{ suites[], categories: { loại: số }, repeats, generator: "claude"|"codex"|"seed", stepsExtractor?, model?, concurrency? }` → một job `run` cho cả lô, mỗi skill một `runId` (chung `batchId`). Trả `{ job, runs }` ngay.
+
+Luồng mỗi run:
+
+1. Kiểm tra Docker, image hiện tại (thiếu → lỗi "Build image"), đọc meta image.
+2. Bước process: cache/parser/agent (`stepsExtractor` hoặc CLI sinh prompt); lỗi → Process N/A, run vẫn chạy.
+3. Sinh prompt cho từng case, lưu `prompt_sets`.
+4. Trial = case × prompt × lặp, chạy song song tối đa `concurrency` (`pool`). Mỗi trial: `runTrial` → `evaluateTrial` → lưu `trials` ngay để UI thấy dần.
+5. `scoreRun` → cập nhật `runs` (`env.model` lấy từ log Pi). Hủy: không nhận trial mới, trial đang chạy dừng, run `cancelled` giữ phần đã có.
+
+Route khác: `GET /api/runs?skill=`, `GET /api/runs/:id` (run + prompt sets + trials), `POST /api/runs/:id/cancel`, `DELETE /api/runs/:id`, `GET /api/runs/:id/trials/:trialId`, `GET /api/runs/:id/trials/:trialId/log?file=events|stderr|changes` (404 khi `.tmp` đã dọn).
+
 ## Agent CLI (`src/agents/`)
 
 | CLI | Lệnh | Kết quả cuối |

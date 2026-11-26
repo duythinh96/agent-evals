@@ -163,7 +163,7 @@ function trial(category: GeneratedPrompt['category'], expectTrigger: GeneratedPr
 describe('evaluateTrial', () => {
   it('builds a full trial result', () => {
     const t = trial('canonical', 'must', { triggered: true })
-    expect(t).toMatchObject({ status: 'ok', triggered: true, skillUsed: true, success: true, toolCalls: 4, process: { score: 1 } })
+    expect(t).toMatchObject({ status: 'ok', model: 'p/m', triggered: true, skillUsed: true, success: true, toolCalls: 4, process: { score: 1 } })
     expect(t.efficiency).toBeCloseTo(1)
   })
 

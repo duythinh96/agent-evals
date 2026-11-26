@@ -41,6 +41,8 @@ export const trialResult = z.object({
   prompt: z.string(),
   expectTrigger,
   status: trialStatus,
+  /** provider/model Pi thực sự dùng (từ log). */
+  model: z.string().optional(),
   error: z.string().optional(),
   triggered: z.boolean(),
   skillUsed: z.boolean(),

@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Docker, type DockerExec } from '@agent-evals/runner'
+import { Docker, runTrial, type DockerExec, type ImageMeta, type TrialRun, type TrialSpec } from '@agent-evals/runner'
 import type { AgentCliAdapter, AgentRegistry, AgentRunOptions, AgentRunResult } from './agents/index.ts'
 import type { AppContext } from './context.ts'
 import { openDb } from './db/open.ts'
@@ -23,10 +23,10 @@ export function fakeAgent(name: 'claude' | 'codex', behave: (o: AgentRunOptions,
   }
 }
 
-export function createTestContext(opts: { dockerExec?: DockerExec; agents?: Partial<AgentRegistry> } = {}): AppContext & { root: string } {
+export function createTestContext(opts: { dockerExec?: DockerExec; agents?: Partial<AgentRegistry>; runTrial?: (d: Docker, s: TrialSpec) => Promise<TrialRun> } = {}): AppContext & { root: string } {
   const root = mkdtempSync(join(tmpdir(), 'agent-evals-test-'))
   const paths = resolvePaths({ AGENT_EVALS_DATA_DIR: join(root, 'data'), AGENT_EVALS_TMP_DIR: join(root, 'tmp') })
   ensureDirs(paths)
   const db = openDb(':memory:')
-  return { root, paths, db, jobs: new JobManager(db, paths.jobsTmpDir), docker: new Docker(opts.dockerExec ?? fakeDockerOk), agents: { claude: fakeAgent('claude', () => {}), codex: fakeAgent('codex', () => {}), ...opts.agents }, hostPiDir: join(root, 'host-pi'), activeRuns: new Set() }
+  return { root, paths, db, jobs: new JobManager(db, paths.jobsTmpDir), docker: new Docker(opts.dockerExec ?? fakeDockerOk), agents: { claude: fakeAgent('claude', () => {}), codex: fakeAgent('codex', () => {}), ...opts.agents }, hostPiDir: join(root, 'host-pi'), activeRuns: new Set(), runTrial: opts.runTrial ?? runTrial, imageMeta: async (): Promise<ImageMeta> => ({ piVersion: '1.6.1', packages: [] }) }
 }

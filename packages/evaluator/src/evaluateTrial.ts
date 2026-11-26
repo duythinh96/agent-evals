@@ -57,6 +57,7 @@ export function evaluateTrial(input: EvaluateTrialInput): TrialResult {
     prompt: input.prompt.text,
     expectTrigger: input.prompt.expectTrigger,
     status,
+    ...(trace.model ? { model: `${trace.provider ?? '?'}/${trace.model}` } : {}),
     ...(error ? { error } : {}),
     triggered: trigger.triggered,
     skillUsed: trigger.skillUsed,

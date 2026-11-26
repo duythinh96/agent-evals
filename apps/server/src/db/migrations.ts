@@ -25,4 +25,28 @@ export const MIGRATIONS: string[] = [
     updated_at TEXT NOT NULL,
     PRIMARY KEY (skill, skill_hash)
   );`,
+  `CREATE TABLE runs (
+    id TEXT PRIMARY KEY,
+    batch_id TEXT NOT NULL,
+    skill TEXT NOT NULL,
+    status TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX runs_skill_created ON runs (skill, created_at DESC);
+  CREATE TABLE trials (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    skill TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX trials_run ON trials (run_id);
+  CREATE INDEX trials_skill ON trials (skill);
+  CREATE TABLE prompt_sets (
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    suite TEXT NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (run_id, suite)
+  );`,
 ]
