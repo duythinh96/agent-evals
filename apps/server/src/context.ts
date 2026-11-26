@@ -1,8 +1,17 @@
+import type { Docker } from '@agent-evals/runner'
+import type { AgentRegistry } from './agents/index.ts'
 import type { Db } from './db/open.ts'
+import type { JobManager } from './jobs/jobManager.ts'
 import type { AppPaths } from './paths.ts'
 
-/** Phụ thuộc dùng chung cho route và service; test tạo bản riêng với thư mục tạm. */
+/** Phụ thuộc dùng chung cho route và service; test tạo bản riêng với thư mục tạm và Docker giả. */
 export interface AppContext {
   paths: AppPaths
   db: Db
+  jobs: JobManager
+  docker: Docker
+  /** Adapter Claude Code / Codex CLI; test thay bằng bản giả. */
+  agents: AgentRegistry
+  /** Thư mục cấu hình Pi trên máy (mặc định ~/.pi/agent), dùng cho "Nhập từ host". */
+  hostPiDir: string
 }

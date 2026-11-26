@@ -14,6 +14,8 @@ export const runnerConfig = z.object({
   model: z.string().optional(),
   concurrency: z.number().int().min(1).max(8),
   timeoutSec: z.number().int().positive(),
+  /** Đổi localhost/127.0.0.1 trong models.json thành host.docker.internal để container gọi được proxy trên máy. */
+  rewriteLocalhost: z.boolean().default(true),
   memory: z.string().default('2g'),
   cpus: z.string().default('2'),
   defaultBudget: budget,

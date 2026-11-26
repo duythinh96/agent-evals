@@ -1,7 +1,7 @@
 ---
 title: "Settings Pi và image Docker"
 description: "Trang Settings lưu cấu hình Pi vào data/config/pi/ (local, không commit), lệnh cài Pi + pi-ext, build image pi-runner và kiểm tra cấu hình."
-state: planned
+state: reviewable
 status: idle
 modules: [server, web, runner]
 depends_on: ["00004"]
@@ -78,18 +78,27 @@ node .harness/checks/check-secrets.mjs
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Step 5
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Step 5
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có. Credential lưu tạm local (plan tổng, quyết định 2). Mặc định ghim commit pi-ext hiện tại của bản cài trên host.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Unit: `npx vitest run packages/runner apps/server` pass (render Dockerfile, tag chỉ đổi theo nội dung build, đổi localhost, gộp package của image vào settings, argv Docker không qua shell, settings API ẩn secret/quyền 0600, nhập từ host không kèm auth mặc định, job build báo lỗi Docker).
+- Live: `image.live.test.ts` pass — build image mặc định (Pi 1.6.1 + pi-ext `e132c44`), `readImageMeta` thấy pi-ext, `verifyConfig` đạt 4 bước. Lần chạy đầu bị timeout 15 phút ở bước build (lần đầu tải base image + 532 gói npm của pi-ext); build tay ngay sau đó mất ~2 phút, chạy lại test pass. Job build trong app có timeout 30 phút và stream log lên UI.
+- Phát hiện: `models.json` trên máy trỏ `http://localhost:40004/v1` → thêm `rewriteLocalhost` (mặc định bật) đổi thành `host.docker.internal` và `--add-host host-gateway`.
+- Điều chỉnh: `settings.json` khi copy vào container dùng `packages` của image (tránh Pi tự cài package thiếu lúc khởi động). JobManager (Step 1 của 00007) làm trong plan này vì build image cần job nền.
+- Commit chung với 00006, 00007 vì `app.ts`, `context.ts`, `testing.ts` dùng chung.
+- Chưa xác minh trên UI bằng trình duyệt; nút "Dọn ngay" gọi API của 00008.
 
 ## Feedback
 

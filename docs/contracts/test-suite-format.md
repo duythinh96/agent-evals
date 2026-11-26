@@ -16,6 +16,8 @@ data/testsuites/csv-summary-basic/
 
 Ví dụ đầy đủ: `packages/contracts/examples/testsuites/csv-summary-basic/`. Schema: `packages/contracts/src/testCase.ts`.
 
+Có thể viết tay, hoặc để Claude Code/Codex tạo trên trang **Test suites**: agent đọc skill, `GUIDE.md` (`apps/server/src/prompts/suite-guide.md`), `SCHEMA.json` và suite mẫu, rồi ghi case vào thư mục tạm; app validate trước khi đưa vào `data/testsuites/`.
+
 ## index.json
 
 | Trường | Bắt buộc | Ý nghĩa |

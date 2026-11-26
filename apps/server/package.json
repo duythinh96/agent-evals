@@ -8,7 +8,11 @@
     "start": "tsx --env-file-if-exists=../../.env src/main.ts"
   },
   "dependencies": {
+    "@agent-evals/contracts": "*",
+    "@agent-evals/evaluator": "*",
+    "@agent-evals/runner": "*",
     "@hono/node-server": "^2.1.11",
+    "fflate": "^0.8.3",
     "hono": "^4.13.22",
     "zod": "^4.6.7"
   }

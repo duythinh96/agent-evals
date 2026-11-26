@@ -1,15 +1,32 @@
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { existsSync } from 'node:fs'
-import { relative } from 'node:path'
+import { homedir } from 'node:os'
+import { join, relative } from 'node:path'
+import { Docker } from '@agent-evals/runner'
+import { defaultAgents } from './agents/index.ts'
 import { createApp } from './app.ts'
+import type { AppContext } from './context.ts'
 import { openDb } from './db/open.ts'
+import { JobManager } from './jobs/jobManager.ts'
 import { ensureDirs, resolvePaths } from './paths.ts'
 
 const paths = resolvePaths()
 ensureDirs(paths)
 const db = openDb(paths.dbFile)
-const app = createApp({ paths, db })
+const jobs = new JobManager(db, paths.jobsTmpDir)
+const interrupted = jobs.recover()
+if (interrupted) console.warn(`Đánh dấu failed ${interrupted} job bị gián đoạn do server khởi động lại`)
+
+const ctx: AppContext = {
+  paths,
+  db,
+  jobs,
+  docker: new Docker(),
+  agents: defaultAgents,
+  hostPiDir: process.env.PI_CODING_AGENT_DIR ?? join(homedir(), '.pi', 'agent'),
+}
+const app = createApp(ctx)
 
 // Bản build của web (npm start). Khi dev, Vite phục vụ UI và proxy /api.
 if (existsSync(paths.webDist)) {

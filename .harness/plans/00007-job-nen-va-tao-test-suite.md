@@ -1,7 +1,7 @@
 ---
 title: "Job nền và tạo test suite bằng Claude/Codex"
 description: "JobManager chạy process tách khỏi request, adapter Claude Code/Codex, trang Test suites với danh sách, textbox, chọn CLI, Submit và tiến độ."
-state: planned
+state: reviewable
 status: idle
 modules: [server, web]
 depends_on: ["00004", "00006"]
@@ -79,18 +79,25 @@ npx vitest run apps/server/src/agents/agents.live.test.ts   # cần claude/codex
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Step 5
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Step 5
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Mặc định: CLI chạy với quyền ghi chỉ trong `staging/out/` (Claude `acceptEdits` + `--add-dir`, Codex `workspace-write`), không bypass sandbox.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Step 1 (JobManager) đã làm trong 00005.
+- Unit: parse stream Claude/Codex, tham số CLI theo mode, `extractJson`; tạo suite với agent giả: hợp lệ → chuyển vào `data/testsuites`, case lỗi → gọi sửa 1 lần rồi giữ case hợp lệ, trùng tên → `basic-2`, agent lỗi → job failed, skill không tồn tại → 404; sửa `index.json` có validate.
+- Live: `agents.live.test.ts` pass với Claude Code 2.1.332 và Codex 0.172.0 (JSON có schema ở chế độ read).
+- Chưa chạy tạo suite thật bằng CLI qua UI; sẽ kiểm ở bước đầu-cuối (00011).
 
 ## Feedback
 

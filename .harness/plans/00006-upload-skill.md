@@ -1,7 +1,7 @@
 ---
 title: "Upload skill"
 description: "Trang Skills: upload thư mục hoặc zip skill vào data/skills/<name>/, kiểm tra SKILL.md, xem và xóa."
-state: planned
+state: reviewable
 status: idle
 modules: [server, web]
 depends_on: ["00004"]
@@ -54,16 +54,23 @@ npm test -w apps/server
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- `apps/server/src/routes/skills.test.ts`: upload thư mục (bỏ thư mục bọc ngoài), zip (bỏ `__MACOSX`), trùng tên 409 / `overwrite=1`, thiếu SKILL.md, name sai, zip chứa `../`, cảnh báo `disable-model-invocation`, xóa. Typecheck và build web OK.
+- Dùng `fflate` (giải nén zip; Node không có sẵn). Front matter đọc bằng parser nhỏ (`services/frontmatter.ts`) thay vì thêm thư viện YAML.
+- Job trích bước sau khi upload sẽ nối ở 00010 (route nhận hook `onInstalled`).
+- Chưa xác minh kéo thả thư mục trên trình duyệt thật.
 
 ## Feedback
 
