@@ -1,6 +1,7 @@
 import { Hono } from 'hono'
 import type { AppContext } from './context.ts'
 import { HttpError } from './http.ts'
+import { runCleanup } from './services/maintenance.ts'
 import { jobRoutes } from './routes/jobs.ts'
 import { settingsRoutes } from './routes/settings.ts'
 import { skillRoutes } from './routes/skills.ts'
@@ -22,6 +23,7 @@ export function createApp(ctx: AppContext): Hono {
     return c.json({ ok: true, db: ok.ok === 1 })
   })
   app.route('/api/system', systemRoutes(ctx))
+  app.post('/api/maintenance/cleanup', async (c) => c.json(await runCleanup(ctx, { removeOldImages: true })))
   app.route('/api/jobs', jobRoutes(ctx))
   app.route('/api/settings', settingsRoutes(ctx))
   app.route('/api/skills', skillRoutes(ctx))

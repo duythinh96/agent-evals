@@ -78,9 +78,11 @@ export class JobStore {
     return Number(r.changes)
   }
 
-  deleteFinishedBefore(iso: string): string[] {
-    const rows = this.db.prepare(`SELECT id FROM jobs WHERE finished_at IS NOT NULL AND finished_at < ?`).all(iso) as { id: string }[]
-    this.db.prepare(`DELETE FROM jobs WHERE finished_at IS NOT NULL AND finished_at < ?`).run(iso)
+  deleteFinishedBefore(iso: string, keepKinds: string[] = []): string[] {
+    const keep = keepKinds.map(() => '?').join(',')
+    const where = `finished_at IS NOT NULL AND finished_at < ?${keepKinds.length ? ` AND kind NOT IN (${keep})` : ''}`
+    const rows = this.db.prepare(`SELECT id FROM jobs WHERE ${where}`).all(iso, ...keepKinds) as { id: string }[]
+    this.db.prepare(`DELETE FROM jobs WHERE ${where}`).run(iso, ...keepKinds)
     return rows.map((r) => r.id)
   }
 }

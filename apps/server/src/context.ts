@@ -12,6 +12,8 @@ export interface AppContext {
   docker: Docker
   /** Adapter Claude Code / Codex CLI; test thay bằng bản giả. */
   agents: AgentRegistry
+  /** runId đang chạy: janitor không đụng container/thư mục tạm của chúng. */
+  activeRuns: Set<string>
   /** Thư mục cấu hình Pi trên máy (mặc định ~/.pi/agent), dùng cho "Nhập từ host". */
   hostPiDir: string
 }

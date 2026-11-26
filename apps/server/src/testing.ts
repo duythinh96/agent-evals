@@ -28,5 +28,5 @@ export function createTestContext(opts: { dockerExec?: DockerExec; agents?: Part
   const paths = resolvePaths({ AGENT_EVALS_DATA_DIR: join(root, 'data'), AGENT_EVALS_TMP_DIR: join(root, 'tmp') })
   ensureDirs(paths)
   const db = openDb(':memory:')
-  return { root, paths, db, jobs: new JobManager(db, paths.jobsTmpDir), docker: new Docker(opts.dockerExec ?? fakeDockerOk), agents: { claude: fakeAgent('claude', () => {}), codex: fakeAgent('codex', () => {}), ...opts.agents }, hostPiDir: join(root, 'host-pi') }
+  return { root, paths, db, jobs: new JobManager(db, paths.jobsTmpDir), docker: new Docker(opts.dockerExec ?? fakeDockerOk), agents: { claude: fakeAgent('claude', () => {}), codex: fakeAgent('codex', () => {}), ...opts.agents }, hostPiDir: join(root, 'host-pi'), activeRuns: new Set() }
 }

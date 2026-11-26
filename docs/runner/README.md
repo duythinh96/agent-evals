@@ -23,9 +23,37 @@ Code: `packages/runner/`, template `runner/docker/Dockerfile.pi-runner.tpl`. M�
 
 `verifyConfig()`: Docker daemon → image tồn tại → container tạm → `pi --version` → `pi list` → (tùy chọn) `pi -p --mode json "Reply with exactly: OK"`. Mỗi bước trả lệnh, exit code và 50 dòng output cuối; container luôn bị xóa.
 
+## Một trial (`runTrial`)
+
+Bố cục trong container:
+
+```text
+/root/.pi/agent/                 settings.json, models.json, auth.json (từ data/config/pi)
+/root/.pi/agent/skills/<skill>/  skill cần test (Pi tự phát hiện)
+/workspace/                      workspace của case + workspaceOverride của prompt; git init để xem thay đổi
+/eval/checks/                    script kiểm tra của case
+```
+
+1. `docker create` với nhãn `agent-evals.run`, `agent-evals.trial`, `agent-evals.created`, `--memory`, `--cpus`.
+2. `docker cp` cấu hình, skill, workspace, checks (dựng sẵn trong `stage/` rồi copy, xóa `stage/` ngay sau đó vì chứa credential).
+3. `docker exec pi -p --mode json --no-session [--model] [piArgs] -- "<prompt>"`, env từ `env.json`. Stdout → `.tmp/runs/<runId>/<trialId>/events.jsonl`, stderr → `stderr.log`.
+4. Timeout (`limits.timeoutSec`): hủy `docker exec` phía host không dừng process trong container, nên `pkill -KILL -f bin/pi` rồi vẫn chạy check.
+5. Check `file_exists`, `file_contains`, `command` chạy trong `/workspace`; `workspace-changes.txt` (git status + diff stat) và bản sao `/workspace` để xem lại.
+6. `docker rm -f` trong `finally`. Hủy run: dừng ngay, không chạy check.
+
+Trạng thái: `ok`, `timeout`, `error` (pi exit ≠ 0 hoặc lỗi hạ tầng), `cancelled`.
+
+## Dọn dẹp (`cleanup`)
+
+Server chạy janitor khi khởi động và mỗi 10 phút; nút "Dọn ngay" ở Settings gọi `POST /api/maintenance/cleanup` (thêm xóa image runner cũ).
+
+- Container có nhãn `agent-evals.run` không thuộc run đang chạy, hoặc quá `retention.containerMaxAgeMin`.
+- `.tmp/runs/*` quá `retention.tmpDays`, `.tmp/jobs/*` quá `retention.jobDays` (trừ run/job đang chạy).
+- Bản ghi job phụ trợ quá hạn; job `run` và dữ liệu report trong SQLite được giữ.
+
 ## Kiểm thử
 
 ```sh
 npx vitest run packages/runner
-npx vitest run --config vitest.live.config.ts packages/runner/src/image.live.test.ts   # cần Docker + mạng
+npx vitest run --config vitest.live.config.ts packages/runner   # cần Docker + mạng; trial live dùng ~/.pi/agent, LIVE_PI_MODEL=provider/id để chọn model
 ```

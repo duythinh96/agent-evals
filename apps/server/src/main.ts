@@ -10,6 +10,7 @@ import type { AppContext } from './context.ts'
 import { openDb } from './db/open.ts'
 import { JobManager } from './jobs/jobManager.ts'
 import { ensureDirs, resolvePaths } from './paths.ts'
+import { startJanitor } from './services/maintenance.ts'
 
 const paths = resolvePaths()
 ensureDirs(paths)
@@ -24,9 +25,11 @@ const ctx: AppContext = {
   jobs,
   docker: new Docker(),
   agents: defaultAgents,
+  activeRuns: new Set(),
   hostPiDir: process.env.PI_CODING_AGENT_DIR ?? join(homedir(), '.pi', 'agent'),
 }
 const app = createApp(ctx)
+startJanitor(ctx)
 
 // Bản build của web (npm start). Khi dev, Vite phục vụ UI và proxy /api.
 if (existsSync(paths.webDist)) {

@@ -1,9 +1,9 @@
 ---
 title: "Chạy trial trong Docker và dọn dẹp"
 description: "Vòng đời container cho một trial: tạo, copy config/skill/workspace, chạy pi -p --mode json, thu log, chạy check, xóa; janitor dọn container và .tmp."
-state: planned
+state: reviewable
 status: idle
-modules: [runner]
+modules: [runner, server]
 depends_on: ["00005"]
 ---
 
@@ -82,17 +82,24 @@ docker ps -a --filter label=agent-evals.run   # phải rỗng sau test
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có. Credential từ `data/config/pi/` chỉ tồn tại trong container và bị xóa cùng container.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Unit (`packages/runner`): 16 test — argv của `pi` (prompt sau `--`, chứa ký tự shell vẫn là một tham số), luồng đầy đủ với Docker giả (events stream, env, workspaceOverride, checks, `rm` cuối), timeout → `pkill` rồi vẫn check, pi lỗi, lỗi hạ tầng, hủy, janitor chỉ xóa đúng container/thư mục/image.
+- Live `trial.live.test.ts`: một trial thật với skill mẫu `csv-summary` và cấu hình `~/.pi/agent` (provider `local-proxy` qua `host.docker.internal`): model chạy `validate.sh` → `summarize.mjs` → ghi `summary.md`, 2 check đạt, ~9 giây, không còn container.
+- Thêm vào server (module `server`, ngoài phạm vi ban đầu nhưng plan có ghi API): `POST /api/maintenance/cleanup`, janitor khởi động + 10 phút, `ctx.activeRuns`.
+- Điều chỉnh: dùng `--no-session` (log JSON đã đủ), xóa thư mục `stage/` ngay sau khi copy vì chứa credential.
 
 ## Feedback
 
