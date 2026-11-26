@@ -1,7 +1,7 @@
 ---
 title: "Hợp đồng dữ liệu, loại prompt và công thức chấm"
 description: "Zod schema cho index.json test case, prompt set, kết quả trial, report, settings; tài liệu công thức chấm 5 tiêu chí."
-state: planned
+state: reviewable
 status: idle
 modules: [contracts]
 depends_on: ["00003"]
@@ -125,17 +125,23 @@ npm test -w packages/contracts && npm run typecheck
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Cập nhật tài liệu liên quan nếu có thay đổi hành vi.
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Cập nhật tài liệu liên quan nếu có thay đổi hành vi.
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có. Đã chốt ở plan tổng: bước process trích từ `SKILL.md`, giữ đủ 10 loại prompt.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- `npx vitest run packages/contracts`: 11 test pass (ví dụ hợp lệ, thiếu prompt, case không kebab, sai tên thư mục, regex hỏng, override thoát workspace, trọng số = 100, xếp loại biên 89.96/89.94/59.94/60, JSON Schema, tên gói apt chứa ký tự shell).
+- `npm run typecheck` exit 0; check-links 0 lỗi.
+- Điều chỉnh: thêm `job`, `scoring` (trọng số, `gradeFor`), `runnerConfig`/`piConfigView`/`piConfigUpdate`; ví dụ đặt ở `examples/skills/csv-summary` và `examples/testsuites/csv-summary-basic`. Loại `vague` tính robustness khi trial chạy xong không lỗi (ghi ở `docs/contracts/scoring.md`).
 
 ## Feedback
 
