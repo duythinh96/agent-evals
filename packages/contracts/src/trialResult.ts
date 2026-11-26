@@ -57,6 +57,8 @@ export const trialResult = z.object({
     .nullable(),
   successChecks: z.array(checkResult),
   success: z.boolean().nullable(),
+  /** 0–1, null khi không có budget. */
+  efficiency: z.number().nullable(),
   usage,
   durationMs: z.number(),
   turns: z.number().int(),

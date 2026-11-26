@@ -1,7 +1,7 @@
 ---
 title: "Phân tích event Pi và engine chấm điểm"
 description: "Parse JSONL của pi --mode json thành TrialResult (trigger, bước, usage), chấm success/process/trigger/robustness/efficiency và điểm tổng."
-state: planned
+state: reviewable
 status: idle
 modules: [evaluator]
 depends_on: ["00004"]
@@ -64,17 +64,23 @@ npm test -w packages/evaluator
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- Chạy `pi -p --mode json` thật trên máy (Pi 1.6.1) với skill mẫu để lấy cấu trúc log: system message có `sections.skills` chứa `<location>`; message assistant có `usage`, `durationMs`, `stopReason`, `errorMessage`. Lần chạy đó model của host lỗi provider (`thought_signature`), đúng trường hợp parser phải xử lý.
+- `npx vitest run packages/evaluator`: 23 test pass (parser, trigger read/bash//skill, LCS/partial/cấm/sàn 0, success, efficiency, lỗi provider, 5 tiêu chí + chia lại trọng số, consistency, aggregate, Wilson). `npm test` toàn repo 37 pass; typecheck exit 0.
+- Điều chỉnh: thêm trường `efficiency` (0–1) vào `trialResult` của contracts; fixture dựng bằng code (`src/fixtures.ts`) thay vì tệp JSONL.
 
 ## Feedback
 
