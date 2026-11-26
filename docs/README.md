@@ -12,6 +12,11 @@ Mục lục tài liệu của dự án. Mỗi hệ thống có một thư mục 
 | Hệ thống | Mô tả | Code |
 |---|---|---|
 | [Harness](harness/README.md) | Quy trình plan, role và script kiểm tra cho agent | `.harness/`, `AGENTS.md` |
+| [Contracts](contracts/README.md) | Schema dữ liệu dùng chung, loại prompt, công thức chấm | `packages/contracts/` |
+| [Server](server/README.md) | API, SQLite, job nền, điều phối run | `apps/server/` |
+| [Web](web/README.md) | Giao diện các trang | `apps/web/` |
+| [Runner](runner/README.md) | Image Docker, chạy trial, dọn dẹp | `packages/runner/`, `runner/docker/` |
+| [Evaluator](evaluator/README.md) | Phân tích event Pi và chấm điểm | `packages/evaluator/` |
 
 ## Code convention
 

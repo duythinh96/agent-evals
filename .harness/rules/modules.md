@@ -5,7 +5,12 @@ Khai báo `modules` theo phạm vi các tệp sẽ sửa. Tệp dùng chung thu�
 | Module | Phạm vi |
 | --- | --- |
 | `harness` | `.harness/`, `AGENTS.md`, `CLAUDE.md`, `docs/README.md`, `docs/harness/`, `docs/conventions/` |
-| `root` | Tệp cấu hình ở gốc repo: `.gitignore`, `.env.example`, `package.json`, lockfile, `Makefile`, CI |
+| `root` | Tệp cấu hình ở gốc repo: `.gitignore`, `.env.example`, `package.json`, lockfile, `tsconfig*.json`, `vitest*.config.ts`, `Makefile`, CI, `README.md` |
+| `contracts` | `packages/contracts/`, `docs/contracts/` |
+| `server` | `apps/server/`, `docs/server/` |
+| `web` | `apps/web/`, `docs/web/` |
+| `runner` | `packages/runner/`, `runner/docker/`, `docs/runner/` |
+| `evaluator` | `packages/evaluator/`, `docs/evaluator/` |
 
 - Hệ thống mới có module cùng tên thư mục tài liệu `docs/<tên>/`. Thêm một dòng vào bảng này gồm thư mục code và thư mục tài liệu của hệ thống, đồng thời khai báo `harness` cho mục lục tài liệu.
 - Lập plan, review và cập nhật tiến độ hoặc trạng thái của chính plan đang xử lý không cần giữ `harness`. Khi thay đổi quy tắc, mẫu hoặc metadata của các plan khác, khai báo `harness`.

@@ -11,7 +11,7 @@ Convention theo vùng (server, frontend, test, …) đặt tại `docs/conventio
 
 | Tài liệu | Phạm vi |
 |---|---|
-| _Chưa có_ | |
+| [TypeScript](typescript.md) | Server, web, packages |
 
 Quy ước tài liệu nằm ở mục [Quy ước](../README.md#quy-ước) của mục lục tài liệu.
 

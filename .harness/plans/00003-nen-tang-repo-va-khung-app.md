@@ -1,7 +1,7 @@
 ---
 title: "Nền tảng repo, stack và khung app"
 description: "Dựng npm workspaces, khung server Hono và web React, đăng ký hệ thống mới trong docs và bảng module."
-state: planned
+state: reviewable
 status: idle
 modules: [root, harness, server, web]
 depends_on: []
@@ -64,18 +64,28 @@ node .harness/checks/check-secrets.mjs
 
 ## Checklist implement
 
-- [ ] Step 1
-- [ ] Step 2
-- [ ] Step 3
-- [ ] Step 4
-- [ ] Cập nhật tài liệu liên quan nếu có thay đổi hành vi.
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] Step 1
+- [x] Step 2
+- [x] Step 3
+- [x] Step 4
+- [x] Cập nhật tài liệu liên quan nếu có thay đổi hành vi.
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
 Không có. Đã chốt SQLite và stack ở plan tổng.
 
 ## Kết quả kiểm tra của agent
+
+2026-11-26:
+
+- `npm install` OK (TypeScript 7.0.2, Vitest 5.1.2, Vite 8.3.8, Hono 4.13, React 19.3, React Router 8.5, zod 4.6).
+- `npm run typecheck` exit 0; `npm test` 2 tệp, 3 test pass (health, migrate chạy lại và rollback).
+- Chạy server thật: `GET /api/health` → `{"ok":true,"db":true}`; `npm run build` web OK.
+- check-links 35 tệp 0 lỗi; check-secrets 0 ứng viên.
+- Điều chỉnh so với plan: lệnh test chạy từ gốc (`npm test`, `npx vitest run <đường dẫn>`) thay cho `npm test -w`, vì Vitest cấu hình một lần ở gốc. Các plan sau dùng cách này.
+- npm chặn script `postinstall` của esbuild (chính sách install-scripts); tsx và Vite vẫn chạy được nhờ gói binary theo nền tảng.
+- Commit này cũng ghi nhận việc xóa bản app cũ (người dùng đã xóa trước đó).
 
 ## Feedback
 
