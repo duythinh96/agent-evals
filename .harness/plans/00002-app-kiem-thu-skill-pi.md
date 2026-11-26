@@ -1,7 +1,7 @@
 ---
 title: "App kiểm thử skill cho Pi (plan tổng)"
 description: "Plan tổng: app local tạo test suite bằng Claude/Codex, chạy skill trong Docker với Pi + pi-ext, chấm điểm và tổng hợp report theo skill."
-state: planned
+state: reviewable
 status: idle
 modules: []
 depends_on: []
@@ -184,9 +184,9 @@ Mỗi plan con tự định nghĩa. Kiểm tra cuối cho toàn hệ thống n�
 ## Checklist implement
 
 - [x] Chốt các điểm cần xác nhận.
-- [ ] 00003–00012 `done`.
-- [ ] Cập nhật tài liệu liên quan nếu có thay đổi hành vi.
-- [ ] Ghi kết quả kiểm tra và phần còn chưa xác minh.
+- [x] 00003–00012 đã triển khai, đang `reviewable` chờ người dùng xác nhận.
+- [x] Cập nhật tài liệu liên quan nếu có thay đổi hành vi.
+- [x] Ghi kết quả kiểm tra và phần còn chưa xác minh.
 
 ## Điểm cần người dùng xác nhận
 
@@ -202,6 +202,11 @@ Mỗi plan con tự định nghĩa. Kiểm tra cuối cho toàn hệ thống n�
 ## Kết quả kiểm tra của agent
 
 - Plan tổng và 10 plan con được tạo; chưa sửa code.
+- 2026-11-26 (triển khai): 00003–00012 xong, mỗi plan một commit (00005–00007 chung một commit vì dùng chung `app.ts`/`context.ts`). Commit tổng: version 1.0.0, `README.md`, `CHANGELOG.md`.
+  - `npm test`: 104 unit test pass; `npm run typecheck` sạch; check-links, check-secrets sạch.
+  - `npm run test:live`: 7/7 pass trong 49 giây (build image Pi 1.6.1 + pi-ext, trial thật trong container, Claude/Codex adapter, sinh prompt bằng Claude, trích bước bằng Codex, e2e qua API: 3 trial, điểm 90.8 A, không còn container).
+  - Sự cố ngoài app: 15:26:47 toàn bộ image và 4 volume Docker trên máy bị xóa (giống `docker system prune -a --volumes`); code app chỉ xóa tag `agent-evals/pi-runner:*` khi bấm "Dọn ngay". Image đã được build lại khi chạy test live.
+  - Chưa xác minh: thao tác click trên trình duyệt thật (chỉ chụp màn hình headless), xu hướng với ≥ 2 run trong cùng dữ liệu.
 - 2026-11-26: ghi quyết định của người dùng, khảo sát extension eval skill, thêm 00013, chuyển các plan sang `planned / idle`.
 
 ## Feedback
