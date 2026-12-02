@@ -143,6 +143,14 @@ describe('scoreProcess', () => {
 })
 
 describe('evaluateSuccess', () => {
+  it('matches output patterns across lines and per line start', () => {
+    const reply = 'どの系統図ですか？\n- 機関系統図\n- 電路系統図\n- 配管系統図'
+    const ok = (pattern: string, negate = false) => evaluateSuccess([{ type: 'output_matches', pattern, ...(negate ? { negate } : {}) }], [], reply).success
+    expect(ok('機関.*電路.*配管')).toBe(true)
+    expect(ok('^- 電路', false)).toBe(true)
+    expect(ok('^\\s*1[.)]\\s', true)).toBe(true)
+  })
+
   const checks = testCase.parse({
     schemaVersion: 1, skill: 's', case: 'c', prompt: 'p',
     expect: { success: [{ type: 'file_exists', path: 'a' }, { type: 'output_matches', pattern: 'Rows: \\d' }, { type: 'judge', rubric: 'r' }, { type: 'command', run: 'x', optional: true }] },

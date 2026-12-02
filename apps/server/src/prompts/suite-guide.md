@@ -27,7 +27,9 @@ out/<skill>-<case>/
   Mark nice-to-have checks with `"optional": true`.
 - `budget` (optional): `maxTokens`, `maxDurationSec`, `maxToolCalls` you would expect for a competent run.
 - `limits.timeoutSec` (optional, default 600).
-- Do NOT add `expect.process`; process steps are extracted from SKILL.md automatically.
+- Do NOT add `expect.process` for cases where the agent should follow the skill's normal workflow; process steps are extracted from SKILL.md automatically.
+- DO add `"process": { "steps": [] }` under `expect` when the correct behavior is NOT the normal workflow (the skill must only ask a clarifying question, hand the request back, refuse, or answer without running its tools). Otherwise the skill's workflow steps are scored as missing and Process drops to 0 for a correct answer.
+- Write `output_matches` patterns in the language the user prompts will use (the language of `prompt`); do not rely on exact wording, prefer language-neutral signals (a question mark, absence of links or tables) or patterns for each language the skill may reply in.
 
 ## What makes a good set of cases
 

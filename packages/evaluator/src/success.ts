@@ -36,7 +36,8 @@ export function evaluateSuccess(
   const results: CheckResult[] = checks.map((c, index) => {
     const base = { name: checkName(c), optional: c.optional ?? false }
     if (c.type === 'output_matches') {
-      const hit = new RegExp(c.pattern).test(finalText)
+      // `m`: ^ và $ theo từng dòng; `s`: dấu chấm khớp cả xuống dòng, vì câu trả lời thường liệt kê ý trên nhiều dòng.
+      const hit = new RegExp(c.pattern, 'ms').test(finalText)
       const ok = c.negate ? !hit : hit
       return { ...base, ok, detail: ok ? '' : 'Câu trả lời cuối không khớp' }
     }

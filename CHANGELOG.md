@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.1 — 2026-12-02
+
+Sửa test fail do cấu hình test, không do skill (plan 00016).
+
+- `output_matches` chạy với cờ `ms`: `.` khớp cả xuống dòng, `^`/`$` theo dòng. Trước đó câu trả lời đúng liệt kê nhiều dòng vẫn bị chấm trượt.
+- Prompt sinh ra cùng ngôn ngữ với prompt gốc (trước đây hướng dẫn cho phép tiếng Việt/Anh nên check tiếng Nhật trượt).
+- Case chỉ cần hỏi lại/chuyển giao khai `expect.process: { steps: [] }` để Process là N/A; hướng dẫn tạo suite cập nhật theo.
+
 ## 1.1.0 — 2026-12-02
 
 Sửa feedback review của plan 00004–00012 và nâng cấp hiển thị, giới hạn tốc độ (plan 00014, 00015).

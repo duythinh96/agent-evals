@@ -40,7 +40,7 @@ Có thể viết tay, hoặc để Claude Code/Codex tạo trên trang **Test su
 | `file_exists` | `path` (tương đối `/workspace`) | Tệp tồn tại sau khi agent chạy |
 | `file_contains` | `path`, `pattern` (regex) | Nội dung tệp khớp regex |
 | `command` | `run`, `expectExit` (mặc định 0) | Lệnh shell chạy trong `/workspace` của container trả đúng exit code |
-| `output_matches` | `pattern`, `negate` | Câu trả lời cuối của agent khớp (hoặc không khớp) regex |
+| `output_matches` | `pattern`, `negate` | Câu trả lời cuối của agent khớp (hoặc không khớp) regex; chạy với cờ `m` (`^`/`$` theo dòng) và `s` (`.` khớp cả xuống dòng) |
 | `judge` | `rubric` | Chưa chấm ở bản đầu (N/A); dự kiến cho LLM judge |
 
 Mọi check có thêm `name` và `optional`.

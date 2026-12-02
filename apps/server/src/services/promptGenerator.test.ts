@@ -95,3 +95,22 @@ describe('prompt generator edge cases', () => {
     expect(result.warnings.join(' ')).toMatch(/Thiếu 1 prompt loại canonical/)
   })
 })
+
+describe('generation guides', () => {
+  const prompts = new URL('../prompts/', import.meta.url).pathname
+  it('asks for prompts in the language of the seed prompt, not a fixed language', () => {
+    const guide = readFileSync(join(prompts, 'prompt-guide.md'), 'utf8')
+    expect(guide).toMatch(/same language as the seed prompt/)
+    expect(guide).not.toMatch(/English or Vietnamese/)
+  })
+
+  it('lets cases that must not run the skill workflow declare an empty process', () => {
+    const guide = readFileSync(join(prompts, 'suite-guide.md'), 'utf8')
+    expect(guide).toMatch(/"process": \{ "steps": \[\] \}/)
+  })
+
+  it('accepts a case with an empty process override', () => {
+    const parsed = testCase.parse({ ...tc, expect: { ...tc.expect, process: { steps: [] } } })
+    expect(parsed.expect.process?.steps).toEqual([])
+  })
+})
