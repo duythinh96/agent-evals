@@ -1,10 +1,12 @@
 ---
 title: "Settings Pi và image Docker"
 description: "Trang Settings lưu cấu hình Pi vào data/config/pi/ (local, không commit), lệnh cài Pi + pi-ext, build image pi-runner và kiểm tra cấu hình."
-state: reviewable
+state: direct
 status: idle
 modules: [server, web, runner]
 depends_on: ["00004"]
+review: "1/3"
+approve: false
 ---
 
 # Settings Pi và image Docker
@@ -100,7 +102,24 @@ Không có. Credential lưu tạm local (plan tổng, quyết định 2). Mặc 
 - Commit chung với 00006, 00007 vì `app.ts`, `context.ts`, `testing.ts` dùng chung.
 - Chưa xác minh trên UI bằng trình duyệt; nút "Dọn ngay" gọi API của 00008.
 
+2026-12-01 (xử lý feedback review):
+- `verify.ts`: `pi list` lỗi khi thiếu pi-ext; thêm bước `pi --list-models <model>` (không gửi prompt). `routes/settings.ts`: che secret từ env.json/auth.json trong log và kết quả job, đưa exit code vào lỗi; thêm test redaction.
+- `npx vitest run packages/runner apps/server/src/routes/settings`: 27/27 đạt; `tsc` không lỗi ở runner/settings.
+- Chưa xác minh: thao tác lưu/tải lại trên trình duyệt; verify trên Docker thật.
+
 ## Feedback
+
+### Code review (2026-12-01)
+
+Kết luận: cần sửa luồng **Kiểm tra** và chạy pass hai testcase mới trong `packages/runner/src/runner.test.ts`.
+
+- **A · Thay đổi code:** `apps/server/src/routes/settings.ts:52` ghi command và output thô vào job log. Verify truyền cấu hình và credential vào Pi, nên output của Pi hoặc extension có thể chứa credential. Cần che các giá trị bí mật đã biết trước khi ghi log và trước khi trả kết quả job. Cùng vị trí này không ghi `exitCode` của bước lỗi vào log. Cần đưa mã thoát vào thông báo lỗi và có test với output giả chứa một giá trị bí mật.
+- **B · Logic theo yêu cầu:** `packages/runner/src/verify.ts:60` đánh dấu bước thành công nếu `pi list` thoát 0, kể cả khi không có pi-ext. Kiểm tra output và báo lỗi khi thiếu pi-ext. Tại `verify.ts:61`, luồng mặc định bỏ qua `pi --list-models <defaultModel>`. Thêm bước xác nhận model cấu hình có trong danh sách, độc lập với tùy chọn gửi prompt tốn token.
+- **C · Tests:** Settings API 6/6 pass, live build image mặc định 1/1 pass với `vitest.live.config.ts`. Build thật với lệnh cố ý thoát 37 ghi được lệnh, stderr và mã thoát 37. Hai test mới fail đúng hai lỗi nhóm B (runner 10 pass, 2 fail). Lệnh npm workspace ghi trong plan thiếu script `test` và lệnh live cần chỉ định config. Lần chạy server + runner trước khi thêm test có 72 pass và 6 fail trong các tệp đã có sửa đổi của plan 00006 (2), 00008 (1), 00011 (3). Typecheck pass.
+- **D · Trùng lặp:** Settings dùng lại Docker wrapper, JobManager, SSE và JobPanel. Có thể dùng callback kiểm tra output hiện có trong `verifyConfig` cho bước package/model.
+- **E · Tài liệu:** README server và runner mô tả luồng hiện tại. README runner liệt kê các bước verify nhưng thiếu kiểm tra danh sách model theo plan. Sau khi sửa, đồng bộ README và lệnh test.
+- **F · Checklist kiểm thử (1/3):** (1) API import/save và quy tắc ignore đã kiểm tra, còn thiếu thao tác lưu/tải lại trên trình duyệt. (2) Image mặc định build/verify thành công, nhưng verify báo đạt khi thiếu pi-ext và bỏ qua kiểm tra model. (3) Build lỗi xác minh đạt ở runner bằng Docker thật, gồm lệnh, stderr và exit code.
+
 
 ## Checklist kiểm thử
 

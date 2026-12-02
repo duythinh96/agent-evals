@@ -20,7 +20,7 @@ export function reportRoutes(ctx: AppContext): Hono {
     const names = [...new Set([...skills.list().map((s) => s.name), ...repo.skills()])].sort()
     return c.json(
       names.map((skill) => {
-        const runs = repo.listRuns({ skill, limit: 500 })
+        const runs = repo.listRuns({ skill, limit: null })
         const latest = runs.find((x) => x.status === 'succeeded' && x.scores) ?? null
         return {
           skill,
@@ -35,9 +35,11 @@ export function reportRoutes(ctx: AppContext): Hono {
 
   r.get('/:skill', (c) => {
     const skill = c.req.param('skill')
-    const runs = repo.listRuns({ skill, limit: 500 })
-    if (runs.length === 0 && !skills.exists(skill)) throw new HttpError(404, `Không có skill ${skill}`)
-    return c.json({ summary: aggregateSkill(skill, runs, repo.trialsBySkill(skill)), runs })
+    // Tổng hợp và xu hướng tính trên toàn bộ lịch sử; chỉ danh sách hiển thị bị giới hạn (`?limit`, mặc định 100).
+    const all = repo.listRuns({ skill, limit: null })
+    if (all.length === 0 && !skills.exists(skill)) throw new HttpError(404, `Không có skill ${skill}`)
+    const limit = Math.max(1, Number(c.req.query('limit') ?? 100) || 100)
+    return c.json({ summary: aggregateSkill(skill, all, repo.trialsBySkill(skill)), runs: all.slice(0, limit), runsTotal: all.length })
   })
 
   /** Xuất trial của một run dạng CSV. */

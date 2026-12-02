@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { validateTestCase, type TestCase } from '@agent-evals/contracts'
+import { validateTestCase, type PromptCategory, type TestCase } from '@agent-evals/contracts'
 import { HttpError } from '../http.ts'
 import { safeRelPath, walkFiles } from './skills.ts'
 
@@ -11,6 +11,8 @@ export interface SuiteSummary {
   title: string | null
   prompt: string | null
   valid: boolean
+  /** Loại prompt case cho phép (null = mọi loại); UI và run dùng chung quy tắc này. */
+  allowedCategories: PromptCategory[] | null
   errors: string[]
   files: number
   updatedAt: string
@@ -55,6 +57,7 @@ export class SuiteService {
       title: str(raw.title),
       prompt: str(raw.prompt),
       valid: result.ok,
+      allowedCategories: result.ok ? (result.value.promptGeneration?.allowedCategories ?? null) : null,
       errors: result.ok ? [] : result.errors,
       files: walkFiles(this.dir(id)).length,
       updatedAt: statSync(join(this.dir(id), 'index.json')).mtime.toISOString(),

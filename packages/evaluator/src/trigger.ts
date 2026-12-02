@@ -8,6 +8,19 @@ export interface TriggerResult {
   latency?: number
 }
 
+const READERS = new Set(['cat', 'head', 'tail', 'less', 'more', 'bat', 'nl', 'sed', 'awk', 'grep', 'rg', 'view'])
+
+/** Lệnh bash chỉ tính là nạp skill khi một lệnh đọc nhận đúng tệp SKILL.md làm đối số. */
+function bashReads(cmd: string, location: string | undefined, suffix: string): boolean {
+  for (const segment of cmd.split(/&&|\|\||;|\||\n/)) {
+    const tokens = (segment.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((t) => t.replace(/^["']|["']$/g, ''))
+    if (!tokens.length || !READERS.has(tokens[0]!.split('/').pop()!)) continue
+    if (tokens.slice(1).some((t) => t === location || t.endsWith(suffix) || t === `${skillDirOf(suffix)}/SKILL.md`)) return true
+  }
+  return false
+}
+const skillDirOf = (suffix: string) => suffix.slice(1, -'/SKILL.md'.length)
+
 function readsSkill(call: { name: string; args: unknown; argsText: string }, location: string | undefined, skill: string): boolean {
   const suffix = `/${skill}/SKILL.md`
   if (call.name === 'read') {
@@ -18,7 +31,7 @@ function readsSkill(call: { name: string; args: unknown; argsText: string }, loc
   if (call.name === 'bash') {
     const cmd = (call.args as { command?: unknown } | undefined)?.command
     if (typeof cmd !== 'string') return false
-    return (location !== undefined && cmd.includes(location)) || cmd.includes(suffix)
+    return bashReads(cmd, location, suffix)
   }
   return false
 }
@@ -39,7 +52,7 @@ export function detectTrigger(trace: PiTrace, skill: string, prompt: string): Tr
       latency: idx,
     }
   }
-  if (prompt.trimStart().startsWith(`/skill:${skill}`)) {
+  if (prompt.trimStart().split(/\s/, 1)[0] === `/skill:${skill}`) {
     return { triggered: true, skillUsed: trace.toolCalls.length > 0, latency: 0 }
   }
   return { triggered: false, skillUsed: false }

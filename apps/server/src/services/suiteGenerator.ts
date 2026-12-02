@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { jsonSchemas, validateTestCase, type AgentCli } from '@agent-evals/contracts'
 import type { AgentRegistry } from '../agents/index.ts'
@@ -70,6 +70,10 @@ export function validateOutput(outDir: string, skill: string): { valid: string[]
       continue
     }
     const ws = join(outDir, e.name, r.value.workspace)
+    if (existsSync(ws) && !statSync(ws).isDirectory()) {
+      invalid.push({ folder: e.name, errors: [`${r.value.workspace} phải là thư mục, không phải tệp`] })
+      continue
+    }
     if (!existsSync(ws)) {
       mkdirSync(ws, { recursive: true })
       warnings.push(`${e.name}: chưa có ${r.value.workspace}/, đã tạo thư mục rỗng`)

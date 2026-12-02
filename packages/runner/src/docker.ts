@@ -50,8 +50,9 @@ export class Docker {
     return r.stdout.split('\n').map((s) => s.trim()).filter((s) => s && !s.endsWith(':<none>'))
   }
 
-  async removeImage(tag: string): Promise<void> {
-    await this.exec(['image', 'rm', tag], { timeoutMs: 60_000 })
+  async removeImage(tag: string): Promise<boolean> {
+    const r = await this.exec(['image', 'rm', tag], { timeoutMs: 60_000 })
+    return r.code === 0
   }
 
   async create(args: { image: string; labels: Record<string, string>; memory?: string; cpus?: string; workdir?: string; addHost?: boolean }): Promise<string> {

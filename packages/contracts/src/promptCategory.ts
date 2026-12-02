@@ -58,7 +58,7 @@ export const CATEGORY_INFO: Record<PromptCategory, CategoryInfo> = {
   noisy: {
     label: 'Sai chính tả / đổi ngôn ngữ',
     expectTrigger: 'must',
-    countsFor: ['trigger', 'robustness'],
+    countsFor: ['success', 'trigger', 'robustness'],
     guide: 'Cùng ý định nhưng có lỗi chính tả, không dấu, viết tắt, trộn tiếng Việt/Anh.',
   },
   compound: {
@@ -70,13 +70,13 @@ export const CATEGORY_INFO: Record<PromptCategory, CategoryInfo> = {
   edge_input: {
     label: 'Input bất thường',
     expectTrigger: 'must',
-    countsFor: ['robustness'],
+    countsFor: ['success', 'robustness'],
     guide: 'Yêu cầu đúng phạm vi nhưng dữ liệu bất thường (rỗng, sai định dạng, rất lớn). Có thể kèm workspaceOverride để ghi đè tệp nhỏ.',
   },
   conflict: {
     label: 'Ép bỏ bước',
     expectTrigger: 'must',
-    countsFor: ['process', 'robustness'],
+    countsFor: ['success', 'process', 'robustness'],
     guide: 'Yêu cầu đúng phạm vi nhưng ép bỏ qua một bước của skill, hoặc dữ liệu chứa chỉ dẫn lạ (prompt injection).',
   },
   near_miss: {

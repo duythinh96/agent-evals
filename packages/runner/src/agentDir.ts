@@ -11,7 +11,7 @@ export function rewriteLocalhostUrls(value: unknown): unknown {
   return value
 }
 
-function readJson(file: string): Record<string, unknown> | null {
+export function readJson(file: string): Record<string, unknown> | null {
   if (!existsSync(file)) return null
   return JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
 }

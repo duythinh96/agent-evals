@@ -49,4 +49,19 @@ export const MIGRATIONS: string[] = [
     data TEXT NOT NULL,
     PRIMARY KEY (run_id, suite)
   );`,
+  // Trial khóa theo (run_id, id): hai run cùng suite/prompt sinh cùng trial ID không còn ghi đè nhau.
+  // Dữ liệu cũ giữ nguyên run_id đã lưu; bản ghi từng bị ghi đè trước migration này không khôi phục được.
+  `CREATE TABLE trials_new (
+    id TEXT NOT NULL,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    skill TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, id)
+  );
+  INSERT INTO trials_new (id, run_id, skill, data, created_at) SELECT id, run_id, skill, data, created_at FROM trials;
+  DROP TABLE trials;
+  ALTER TABLE trials_new RENAME TO trials;
+  CREATE INDEX trials_run ON trials (run_id);
+  CREATE INDEX trials_skill ON trials (skill);`,
 ]

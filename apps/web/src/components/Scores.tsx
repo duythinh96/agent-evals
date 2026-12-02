@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CATEGORY_LABEL } from '../categories.ts'
 import { gradeClass, pct, usd, when } from '../format.ts'
+import { UNKNOWN, groupTrend, trendModels } from './trendGroups.ts'
 import type { BreakdownRow, CriterionScore, PromptCategory, Scores } from '../types.ts'
 
 const CRITERIA: { key: keyof Scores['criteria']; label: string; weight: number; hint: string }[] = [
@@ -43,8 +44,9 @@ export function ScoreBoard({ scores, title }: { scores: Scores | null; title?: s
         <div className="stat">
           <div className="l">Điểm tổng</div>
           <div className="v">
-            {scores.overall ?? 'N/A'} {scores.grade && <span className={`badge ${gradeClass(scores.grade)}`}>{scores.grade}</span>}
+            {scores.overall ?? <span style={{ fontSize: 15 }}>Không đủ dữ liệu</span>} {scores.grade && <span className={`badge ${gradeClass(scores.grade)}`}>{scores.grade}</span>}
           </div>
+          {scores.overall === null && <div className="l">Mọi trial gặp lỗi hạ tầng nên chưa chấm được; không tính là hạng F.</div>}
           <div className="l">Success rate {pct(scores.successRate)} · Trigger rate {pct(scores.triggerRate)}</div>
           <div className="l">False positive {pct(scores.falsePositiveRate)} · Ổn định {pct(scores.consistency)}</div>
         </div>
@@ -89,43 +91,72 @@ export interface TrendPoint {
   model: string | null
 }
 
-/** Điểm tổng theo từng run (một series, trục 0–100), hover để xem chi tiết. */
+const SERIES_COLORS = ['var(--accent)', '#d97706', '#0d9488', '#9333ea', '#dc2626', '#2563eb']
+
+/**
+ * Điểm tổng theo run, một đường cho mỗi (model, skill hash): đổi model hoặc nội dung skill không bị
+ * nối thành một đường như thể chất lượng đổi giữa hai run tương đương. Có bộ lọc model.
+ */
 export function TrendChart({ points, onSelect }: { points: TrendPoint[]; onSelect?: (runId: string) => void }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const data = points.filter((p) => p.overall !== null)
-  if (data.length < 2) return <p className="muted">Cần ít nhất 2 run đã xong để vẽ xu hướng.</p>
+  const [hover, setHover] = useState<{ s: number; i: number } | null>(null)
+  const [model, setModel] = useState<string | null>(null)
+  const models = trendModels(points)
+  const series = groupTrend(points, model)
+  const all = series.flatMap((s) => s.points).sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+  const filter =
+    models.length > 1 ? (
+      <label style={{ flexDirection: 'row', alignItems: 'center' }}>
+        Model&nbsp;
+        <select value={model ?? ''} onChange={(e) => setModel(e.target.value || null)}>
+          <option value="">Tất cả</option>
+          {models.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </label>
+    ) : null
+  if (all.length < 2) return <div className="stack">{filter}<p className="muted">Cần ít nhất 2 run đã xong để vẽ xu hướng.</p></div>
   const W = 640
   const H = 200
   const pad = { l: 36, r: 12, t: 12, b: 24 }
-  const x = (i: number) => pad.l + (i * (W - pad.l - pad.r)) / (data.length - 1)
+  const x = (p: TrendPoint) => pad.l + (all.indexOf(p) * (W - pad.l - pad.r)) / (all.length - 1)
   const y = (v: number) => pad.t + ((100 - v) * (H - pad.t - pad.b)) / 100
-  const path = data.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.overall!).toFixed(1)}`).join(' ')
-  const h = hover !== null ? data[hover] : null
+  const h = hover ? series[hover.s]?.points[hover.i] : null
   return (
-    <div style={{ position: 'relative' }}>
-      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Điểm tổng qua các run">
+    <div className="stack" style={{ position: 'relative' }}>
+      {filter}
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Điểm tổng qua các run, tách theo model và phiên bản skill">
         {[0, 50, 100].map((v) => (
           <g key={v}>
             <line x1={pad.l} x2={W - pad.r} y1={y(v)} y2={y(v)} stroke="var(--border)" strokeWidth={1} />
             <text x={pad.l - 6} y={y(v) + 4} fontSize={11} textAnchor="end" fill="var(--muted)">{v}</text>
           </g>
         ))}
-        <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
-        {hover !== null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--muted)" strokeDasharray="3 3" />}
-        {data.map((p, i) => (
-          <g key={p.runId} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => onSelect?.(p.runId)} style={{ cursor: onSelect ? 'pointer' : 'default' }}>
-            <rect x={x(i) - 14} y={pad.t} width={28} height={H - pad.t - pad.b} fill="transparent" />
-            <circle cx={x(i)} cy={y(p.overall!)} r={hover === i ? 6 : 4} fill="var(--accent)" stroke="var(--panel)" strokeWidth={2} />
-          </g>
-        ))}
-        <text x={pad.l} y={H - 6} fontSize={11} fill="var(--muted)">{when(data[0]!.createdAt)}</text>
-        <text x={W - pad.r} y={H - 6} fontSize={11} textAnchor="end" fill="var(--muted)">{when(data.at(-1)!.createdAt)}</text>
+        {series.map((s, si) => {
+          const color = SERIES_COLORS[si % SERIES_COLORS.length]
+          const path = s.points.map((p, i) => `${i ? 'L' : 'M'}${x(p).toFixed(1)},${y(p.overall!).toFixed(1)}`).join(' ')
+          return (
+            <g key={s.key}>
+              {s.points.length > 1 && <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />}
+              {s.points.map((p, i) => (
+                <g key={p.runId} onMouseEnter={() => setHover({ s: si, i })} onMouseLeave={() => setHover(null)} onClick={() => onSelect?.(p.runId)} style={{ cursor: onSelect ? 'pointer' : 'default' }}>
+                  <circle cx={x(p)} cy={y(p.overall!)} r={hover?.s === si && hover.i === i ? 6 : 4} fill={color} stroke="var(--panel)" strokeWidth={2} />
+                </g>
+              ))}
+            </g>
+          )
+        })}
+        <text x={pad.l} y={H - 6} fontSize={11} fill="var(--muted)">{when(all[0]!.createdAt)}</text>
+        <text x={W - pad.r} y={H - 6} fontSize={11} textAnchor="end" fill="var(--muted)">{when(all.at(-1)!.createdAt)}</text>
       </svg>
+      <div className="row muted" style={{ fontSize: 12 }}>
+        {series.map((s, si) => (
+          <span key={s.key}><span style={{ color: SERIES_COLORS[si % SERIES_COLORS.length] }}>●</span> {s.model} · skill {s.skillHash} ({s.points.length} run)</span>
+        ))}
+      </div>
       {h && (
         <div className="panel" style={{ position: 'absolute', top: 0, right: 0, padding: 8, fontSize: 12, pointerEvents: 'none' }}>
           <strong>{h.overall} · {h.grade}</strong>
           <div>{when(h.createdAt)}</div>
-          <div className="muted">skill {h.skillHash ?? '?'} · {h.model ?? '?'}</div>
+          <div className="muted">skill {h.skillHash ?? UNKNOWN} · {h.model ?? UNKNOWN}</div>
         </div>
       )}
     </div>

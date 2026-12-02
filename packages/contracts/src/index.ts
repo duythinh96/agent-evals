@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { testCase } from './testCase.ts'
-import { generatedPrompts } from './promptSet.ts'
+import { generatedPrompts, promptSet } from './promptSet.ts'
 import { extractedSteps } from './skillSteps.ts'
 
 export * from './common.ts'
@@ -18,5 +18,7 @@ export * from './job.ts'
 export const jsonSchemas = {
   testCase: () => z.toJSONSchema(testCase, { io: 'input' }),
   generatedPrompts: () => z.toJSONSchema(generatedPrompts, { io: 'input' }),
+  /** Bản ghi prompt set đã lưu (có suite, generator, id); khác payload CLI `generatedPrompts`. */
+  promptSet: () => z.toJSONSchema(promptSet, { io: 'input' }),
   extractedSteps: () => z.toJSONSchema(extractedSteps, { io: 'input' }),
 }

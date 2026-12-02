@@ -36,7 +36,7 @@ describe('runTrial (live)', () => {
     console.log(`status=${r.status} wall=${r.wallMs}ms checks=${JSON.stringify(r.checks)} error=${r.error ?? ''}`)
     expect(events).toContain('"type":"session"')
     expect(events).toContain('"type":"agent_settled"')
-    expect(['ok', 'error']).toContain(r.status)
+    expect(r.status).toBe('ok')
     expect(await docker.listByLabel(LABEL_RUN).then((l) => l.filter((c) => c.labels[LABEL_RUN]?.startsWith('live-')))).toEqual([])
   })
 })

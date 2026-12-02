@@ -1,15 +1,17 @@
 ---
 title: "Nền tảng repo, stack và khung app"
 description: "Dựng npm workspaces, khung server Hono và web React, đăng ký hệ thống mới trong docs và bảng module."
-state: reviewable
+state: done
 status: idle
 modules: [root, harness, server, web]
 depends_on: []
+review: "1/1"
+approve: true
 ---
 
 # Nền tảng repo, stack và khung app
 
-Thuộc [plan tổng 00002](00002-app-kiem-thu-skill-pi.md).
+Thuộc [plan tổng 00002](../plans/00002-app-kiem-thu-skill-pi.md).
 
 ## Yêu cầu
 
@@ -88,6 +90,17 @@ Không có. Đã chốt SQLite và stack ở plan tổng.
 - Commit này cũng ghi nhận việc xóa bản app cũ (người dùng đã xóa trước đó).
 
 ## Feedback
+
+### Code review (2026-02-22)
+
+Duyệt 1/1. Kiểm tra riêng commit nền tảng `6d39ee6`. Lỗi typecheck ở `saveTrial` trong working tree thuộc phần run/report phát sinh sau commit này.
+
+- A. npm workspaces, TypeScript strict và cấu hình Vite/Hono đúng phạm vi nền tảng.
+- B. Health qua proxy trả `{"ok":true,"db":true}`. SQLite migration chạy lại được và rollback khi lỗi.
+- C. Trên snapshot `6d39ee6`, `npm install --offline`, typecheck, test (3/3) và build đều đạt. Trong working tree, 6/6 test health, migration và paths đạt, gồm testcase mới kiểm tra khi chỉ override đường dẫn tạm.
+- D. Server tái sử dụng `resolvePaths` và cấu hình Vitest từ gốc.
+- E. Năm hệ thống đã có trong mục lục docs và bảng module. Server và Web mô tả cấu hình và lệnh kiểm thử.
+- F. Đạt 1/1. Chrome headless mở trang Skills qua `npm run dev` và render đủ năm mục menu.
 
 ## Checklist kiểm thử
 

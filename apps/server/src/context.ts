@@ -14,6 +14,8 @@ export interface AppContext {
   agents: AgentRegistry
   /** Chạy một trial; test thay bằng bản giả. */
   runTrial: (docker: Docker, spec: TrialSpec) => Promise<TrialRun>
+  /** Hàm ngủ có thể hủy; test thay bằng bản không chờ. */
+  sleep?: (ms: number, signal: AbortSignal) => Promise<void>
   imageMeta: (docker: Docker, tag: string) => Promise<ImageMeta>
   /** runId đang chạy: janitor không đụng container/thư mục tạm của chúng. */
   activeRuns: Set<string>

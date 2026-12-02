@@ -46,10 +46,11 @@ Secret trong `settings.json`/`models.json` (chuỗi có khóa chứa key, token,
 
 `POST /api/skills` nhận multipart: `zip` (một .zip) hoặc `files` + `paths` (JSON mảng đường dẫn tương đối từ `webkitRelativePath`). `?overwrite=1` để ghi đè.
 
-- Bỏ `__MACOSX`, `.DS_Store`, `.git`; bỏ thư mục bọc ngoài chung nếu `SKILL.md` không ở gốc.
-- Từ chối đường dẫn tuyệt đối hoặc chứa `..`; giới hạn 20 MB và 2000 tệp.
+- Bỏ `__MACOSX`, `.DS_Store`, `.git`; chỉ bỏ thư mục bọc ngoài khi mọi tệp nằm dưới cùng một thư mục và `SKILL.md` không ở gốc. Thiếu `SKILL.md` → 400 "Không thấy SKILL.md…".
+- Từ chối đường dẫn tuyệt đối hoặc chứa `..`, đường dẫn đích trùng nhau (sau chuẩn hóa) và zip chứa symlink.
+- Giới hạn 20 MB và 2000 tệp: kiểm `Content-Length` trước khi parse multipart; với zip, kiểm số entry và tổng dung lượng khai báo trước khi giải nén.
 - `SKILL.md` phải có front matter `name` (kebab-case, là tên thư mục) và `description` (thiếu thì Pi không nạp skill). Cảnh báo khi `disable-model-invocation: true` hoặc description quá ngắn.
-- Ghi vào `.upload-<uuid>` rồi `rename`, không có skill dở dang.
+- Ghi vào `.upload-<uuid>` rồi `rename`, không có skill dở dang. Ghi đè giữ bản cũ ở `.backup-<uuid>` đến khi bản mới vào chỗ; lỗi thì khôi phục.
 - `hash` = sha256 (16 ký tự) của mọi tệp, dùng để cache bước process và tách phiên bản skill trong report.
 
 Route khác: `GET /api/skills`, `GET /api/skills/:name`, `GET /api/skills/:name/file?path=`, `DELETE /api/skills/:name`.
@@ -86,21 +87,23 @@ Mỗi lần TEST, mỗi case: gửi SKILL.md, prompt gốc, `promptGeneration`, 
 
 ## Run (`services/runOrchestrator.ts`, bảng `runs`, `trials`, `prompt_sets`)
 
-`POST /api/runs` body `{ suites[], categories: { loại: số }, repeats, generator: "claude"|"codex"|"seed", stepsExtractor?, model?, concurrency? }` → một job `run` cho cả lô, mỗi skill một `runId` (chung `batchId`). Trả `{ job, runs }` ngay.
+`POST /api/runs` body `{ suites[], categories: { loại: số }, repeats, generator: "claude"|"codex"|"seed", stepsExtractor?, model?, concurrency?, rateLimitSec? (10|20|30|60), thinking? (off|minimal|low|medium|high|xhigh|max, mặc định theo Settings), reusePromptsFrom? }` → một job `run` cho cả lô, mỗi skill một `runId` (chung `batchId`). Trả `{ job, runs }` ngay.
 
 Luồng mỗi run:
 
 1. Kiểm tra Docker, image hiện tại (thiếu → lỗi "Build image"), đọc meta image.
 2. Bước process: cache/parser/agent (`stepsExtractor` hoặc CLI sinh prompt); lỗi → Process N/A, run vẫn chạy.
 3. Sinh prompt cho từng case, lưu `prompt_sets`.
-4. Trial = case × prompt × lặp, chạy song song tối đa `concurrency` (`pool`). Mỗi trial: `runTrial` → `evaluateTrial` → lưu `trials` ngay để UI thấy dần.
+4. Trial = case × prompt × lặp, chạy song song tối đa `concurrency` (`pool`). Giới hạn tốc độ: sau mỗi test xong, worker nghỉ `rateLimitSec` giây (chỉ nhận 10, 20, 30 hoặc 60; mặc định theo `rateLimitSec` trong runner.json, 10s) rồi mới chạy test tiếp; không nghỉ sau test cuối. Lỗi tạm thời 429, 502, 503 (hoặc thông báo rate limit / Bad Gateway / Service Unavailable) không bị tính là fail: chờ đúng `rateLimitSec` giây rồi chạy lại cùng trial, tối đa `transientRetries` lần (mặc định 5). Hết lượt thì trial ghi `error` (lỗi hạ tầng) và bị loại khỏi điểm Success, Process, Trigger, Robustness, Consistency; run không còn trial chấm được thì không có điểm tổng và hạng. Tiến độ job có `progress.wait { until, reason }` để UI đếm ngược.
 5. `scoreRun` → cập nhật `runs` (`env.model` lấy từ log Pi). Hủy: không nhận trial mới, trial đang chạy dừng, run `cancelled` giữ phần đã có.
 
-Route khác: `GET /api/runs?skill=`, `GET /api/runs/:id` (run + prompt sets + trials), `POST /api/runs/:id/cancel`, `DELETE /api/runs/:id`, `GET /api/runs/:id/trials/:trialId`, `GET /api/runs/:id/trials/:trialId/log?file=events|stderr|changes` (404 khi `.tmp` đã dọn).
+Trial khóa theo `(run_id, id)`: chạy lại cùng case không ghi đè run khác. `reusePromptsFrom` (runId) dùng lại bộ prompt đã lưu, không gọi CLI sinh prompt (prompt set `generator: "reuse"`). Job bị hủy khi còn chờ hoặc server khởi động lại giữa chừng đều đưa run về `cancelled`/`failed`. Pool worker đợi mọi trial đang chạy xong trước khi chốt điểm; khi run kết thúc, container còn sót của run bị xóa ngay (log/tệp tạm giữ theo retention). Sinh prompt chạy trong job `run` (không có job `prompt-gen` riêng). `env.piExtCommit` ghi commit pi-ext thực tế của image.
+
+Route khác: `GET /api/runs?skill=&limit=` hoặc `?active=1` (mọi run đang chờ/chạy), `GET /api/runs/:id` (run + prompt sets + trials + `matrix` case × loại prompt), `POST /api/runs/:id/cancel`, `DELETE /api/runs/:id`, `GET /api/runs/:id/trials/:trialId`, `GET /api/runs/:id/trials/:trialId/log?file=events|stderr|changes` (404 khi `.tmp` đã dọn).
 
 ## Report
 
-`GET /api/reports` (mỗi skill: run gần nhất xong, số run, tổng chi phí), `GET /api/reports/:skill` (`aggregateSkill`: điểm run gần nhất, điểm gộp mọi trial của các run đã xong, xu hướng, các run), `GET /api/reports/runs/:id/trials.csv`.
+`GET /api/reports` (mỗi skill: run gần nhất xong, số run, tổng chi phí), `GET /api/reports/:skill?limit=` (`aggregateSkill` trên toàn bộ lịch sử: điểm run gần nhất, điểm gộp mọi trial của các run đã xong, xu hướng; `runs` chỉ giới hạn danh sách hiển thị, kèm `runsTotal`). Run và trial dùng route chung `/api/runs/…`; UI `/reports/:skill/runs/:id` tự chuyển sang đúng skill của run, `GET /api/reports/runs/:id/trials.csv`.
 
 ## Agent CLI (`src/agents/`)
 
@@ -129,3 +132,11 @@ Log thô của CLI lưu `.tmp/jobs/<id>/agent-*.jsonl`. `extractJson()` lấy JS
 npm test
 npm run typecheck
 ```
+
+## Kiểm tra skill (lint)
+
+`GET|POST /api/skills/:name/lint` chạy `agent-skill-evals check <thư mục skill> --json` (CLI `dist/cli/init.mjs` của gói, spawn bằng `node`, không qua shell, timeout 20s, không gọi agent). Trả `{ ok, errors, warnings, items: [{ severity, id, message, fix?, file? }] }`. Chỉ giữ chẩn đoán `skill.*`; bỏ `test_pack.*`, `budget.*`, `routing.*` vì chúng kiểm Test Pack của promptfoo, app này tự sinh test. Gói là peer của `promptfoo` nhưng phần `check` không cần nó, nên cài với `--legacy-peer-deps` (không kéo `promptfoo`). Chạy qua `npx`/symlink bin thì CLI không in gì, vì vậy luôn gọi trực tiếp tệp `.mjs`. Mã: `apps/server/src/services/skillLint.ts`.
+
+### Chạy lại trial lỗi
+
+`POST /api/runs/:id/rerun-errors` → 202 `{ job, run }`. Chỉ cho run đã kết thúc có trial `error` (404 không có run, 409 đang chạy hoặc thiếu bộ prompt đã lưu, 400 không có trial lỗi). Job `run` chạy lại đúng các trial lỗi bằng bộ prompt đã lưu của run, dùng cùng `rateLimitSec`, retry lỗi tạm thời và đồng thời của run; kết quả ghi đè trial cũ trong cùng run (cùng `trialId`), rồi điểm, `totals` và `env.model` được tính lại trên toàn bộ trial. Run chuyển `running` trong lúc chạy; lỗi hoặc hủy thì khôi phục trạng thái cũ (lỗi ghi vào `run.error`).

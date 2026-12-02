@@ -60,3 +60,38 @@ describe('prompt generator', () => {
     await expect(generatePromptSet({ ...base, counts: { canonical: 1 }, generator: 'codex', agents: { claude: agent, codex: agent }, workDir: mkdtempSync(join(tmpdir(), 'pg-')) })).rejects.toThrow('quota')
   })
 })
+
+describe('prompt generator edge cases', () => {
+  it('requires the exact skill identifier in explicit prompts', async () => {
+    const agent = fakeAgent('claude', () => ({
+      structured: { prompts: [{ category: 'explicit', text: '/skill:csv-summary-other Summarize sales.csv' }] },
+    }))
+    const result = await generatePromptSet({
+      ...base,
+      counts: { explicit: 1 },
+      generator: 'claude',
+      agents: { claude: agent, codex: agent },
+      workDir: tmpdir(),
+    })
+    expect(result.prompts[0]?.text).toMatch(/^\/skill:csv-summary\s/)
+  })
+
+  it('keeps valid prompts and warns when the retry fails', async () => {
+    let calls = 0
+    const agent = fakeAgent('claude', () => {
+      calls++
+      if (calls === 2) return { ok: false, error: 'quota' }
+      return { structured: { prompts: [{ category: 'canonical', text: 'Summarize sales.csv' }] } }
+    })
+    const result = await generatePromptSet({
+      ...base,
+      counts: { canonical: 2 },
+      generator: 'claude',
+      agents: { claude: agent, codex: agent },
+      workDir: tmpdir(),
+    })
+    expect(calls).toBe(2)
+    expect(result.prompts).toHaveLength(1)
+    expect(result.warnings.join(' ')).toMatch(/Thiếu 1 prompt loại canonical/)
+  })
+})

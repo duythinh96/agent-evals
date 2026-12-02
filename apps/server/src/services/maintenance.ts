@@ -1,4 +1,4 @@
-import { cleanup, imageTag, type JanitorReport } from '@agent-evals/runner'
+import { LABEL_RUN, cleanup, imageTag, type JanitorReport } from '@agent-evals/runner'
 import type { AppContext } from '../context.ts'
 import { JobStore } from '../jobs/jobStore.ts'
 import { readRunnerConfig } from './piConfig.ts'
@@ -39,4 +39,19 @@ export function startJanitor(ctx: AppContext, intervalMs = 10 * 60_000): () => v
   const t = setInterval(tick, intervalMs)
   t.unref()
   return () => clearInterval(t)
+}
+
+/**
+ * Dọn ngay khi run kết thúc (thành công, lỗi hoặc hủy): xóa container còn sót của run này.
+ * Log và tệp trong .tmp giữ lại cho đến khi janitor dọn theo retention. Không bao giờ ném lỗi.
+ */
+export async function cleanupRun(ctx: AppContext, runId: string): Promise<number> {
+  try {
+    const containers = await ctx.docker.listByLabel(LABEL_RUN)
+    let removed = 0
+    for (const c of containers) if (c.labels[LABEL_RUN] === runId && (await ctx.docker.rm(c.id))) removed++
+    return removed
+  } catch {
+    return 0
+  }
 }

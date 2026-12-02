@@ -2,10 +2,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { RunnerConfig } from '@agent-evals/contracts'
-import { CONTAINER_AGENT_DIR, readEnvJson, stageAgentDir } from './agentDir.ts'
+import { CONTAINER_AGENT_DIR, readEnvJson, readJson, stageAgentDir } from './agentDir.ts'
 import { Docker, LABEL_CREATED, LABEL_RUN } from './docker.ts'
 import { imageTag, readImageMeta } from './image.ts'
 import { tailLines } from './proc.ts'
+import { piThinkingArgs } from './trial.ts'
 
 export interface VerifyStep {
   name: string
@@ -57,11 +58,17 @@ export async function verifyConfig(docker: Docker, cfg: RunnerConfig, opts: Veri
     }
 
     if (!(await exec('pi --version', ['pi', '--version']))) return { ok: false, steps }
-    await exec('pi list (package đã cài)', ['pi', 'list'])
+    await exec('pi list', ['pi', 'list'], 120_000, (out) => (/pi-ext/i.test(out) ? null : 'Không thấy pi-ext trong danh sách package đã cài'))
+    const settings = readJson(join(opts.piConfigDir, 'settings.json'))
+    const model = cfg.model ?? (typeof settings?.defaultModel === 'string' ? settings.defaultModel : undefined)
+    if (model) {
+      const bare = model.split('/').at(-1)!
+      await exec(`Model ${model}`, ['pi', '--list-models', bare], 60_000, (out) => (out.includes(bare) ? null : `Model ${model} không có trong danh sách của Pi`))
+    }
     if (opts.probeModel) {
       await exec(
         'Gọi model',
-        ['pi', '-p', '--mode', 'json', '--no-session', ...cfg.piArgs, ...(cfg.model ? ['--model', cfg.model] : []), '--', 'Reply with exactly: OK'],
+        ['pi', '-p', '--mode', 'json', '--no-session', ...piThinkingArgs(cfg), ...cfg.piArgs, ...(cfg.model ? ['--model', cfg.model] : []), '--', 'Reply with exactly: OK'],
         cfg.timeoutSec * 1000,
         (out) => (/"stopReason":"error"/.test(out) ? 'Model trả lỗi (stopReason=error), xem output' : /"type":"agent_settled"/.test(out) ? null : 'Không thấy agent_settled'),
       )

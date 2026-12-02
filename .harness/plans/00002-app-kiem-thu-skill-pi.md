@@ -1,10 +1,12 @@
 ---
 title: "App kiểm thử skill cho Pi (plan tổng)"
 description: "Plan tổng: app local tạo test suite bằng Claude/Codex, chạy skill trong Docker với Pi + pi-ext, chấm điểm và tổng hợp report theo skill."
-state: reviewable
+state: direct
 status: idle
-modules: []
+modules: [root, contracts, server, web, runner, evaluator]
 depends_on: []
+review: "0/3"
+approve: false
 ---
 
 # App kiểm thử skill cho Pi (plan tổng)
@@ -76,7 +78,7 @@ Repo hiện chỉ có Harness và `docs/` (plan 00001). Bản app trước (comm
 
 | ID | Plan | Phụ thuộc | Module |
 | --- | --- | --- | --- |
-| 00003 | [Nền tảng repo, stack, khung app](00003-nen-tang-repo-va-khung-app.md) | — | `root`, `harness`, `server`, `web` |
+| 00003 | [Nền tảng repo, stack, khung app](../timeline/00003-nen-tang-repo-va-khung-app.md) | — | `root`, `harness`, `server`, `web` |
 | 00004 | [Hợp đồng dữ liệu, loại prompt, công thức chấm](00004-hop-dong-du-lieu-va-cham-diem.md) | 00003 | `contracts` |
 | 00005 | [Settings Pi và image Docker](00005-settings-pi-va-image-docker.md) | 00004 | `server`, `web`, `runner` |
 | 00006 | [Upload skill](00006-upload-skill.md) | 00004 | `server`, `web` |
@@ -210,6 +212,24 @@ Mỗi plan con tự định nghĩa. Kiểm tra cuối cho toàn hệ thống n�
 - 2026-11-26: ghi quyết định của người dùng, khảo sát extension eval skill, thêm 00013, chuyển các plan sang `planned / idle`.
 
 ## Feedback
+
+### Code review (2026-12-01)
+
+**Kết luận:** Chưa duyệt. Plan tổng yêu cầu 00003–00012 đều `done`. Tại thời điểm review, 00004 và 00011 đang `feedback`, tám plan con còn lại đang `reviewable`.
+
+- **A. Thay đổi code:** Đối chiếu diff từ mốc Harness đến bản 1.0.0 và các test đang có trong working tree. Giữ nguyên code sản phẩm. Test mới ở `packages/runner/src/trial.test.ts:125` xác minh lỗi copy workspace sau khi tạo container vẫn xóa container và staging, đồng thời không gọi Pi.
+- **B. Logic theo yêu cầu:** Run lặp có thể mất trial và làm sai report. Quy tắc chọn trial cho Success trong bảng loại prompt của plan tổng và công thức của 00004 chưa thống nhất. Chi tiết và test tái hiện ở các plan con.
+- **C. Tests:** `npm test` đạt 109/116, bảy lỗi ở Contracts và RunOrchestrator. Test Runner đạt 7/7, gồm test mới. `npm run typecheck` và `npm run build` đạt. `npm run test:live` đạt 4/7. Hai test Claude và test đầu-cuối dừng vì Claude hết hạn mức 5 giờ, run đầu-cuối ghi nhận 0 trial. Kiểm tra lại khi Claude khả dụng.
+- **D. Trùng lặp:** Đối chiếu bằng `rg` các đường gọi tạo suite, điều phối, report và dọn dẹp. Report dùng lại logic tính điểm của Evaluator. Thống nhất cách chọn mẫu Success giữa điểm tổng và breakdown khi xử lý 00004.
+- **E. Tương đồng và tài liệu:** Đối chiếu test đầu-cuối, runner, evaluator với README hệ thống. Quy tắc mẫu số Success cần đồng bộ giữa plan, metadata và tài liệu. Kiểm tra link Harness, quét secret và `git diff --check` đạt.
+- **F. Checklist kiểm thử (0/3):**
+  1. Chưa xác minh luồng upload rồi tạo suite thật qua cả hai CLI. `apps/server/src/e2e.live.test.ts:49` chép suite mẫu.
+  2. Chưa xác minh 12 trial (2 case × 3 loại × 2 prompt) và đủ 5 tiêu chí. `apps/server/src/e2e.live.test.ts:51` yêu cầu một case, ba prompt và chỉ assert điểm tổng khác null.
+  3. Chưa xác minh dọn dẹp sau một run đầu-cuối thành công. Docker không có container mang nhãn `agent-evals.run` sau lượt kiểm tra, và test mới xác nhận nhánh copy thất bại. Lượt đầu-cuối dừng trước khi chạy trial nên chưa kiểm được chính sách giữ log/tệp tạm cho run thành công.
+
+1. **Nghiêm trọng — lỗi triển khai đã ghi nhận.** `apps/server/src/db/runsRepo.ts:41` ghi đè trial khi ID trùng giữa hai run. `apps/server/src/jobs/jobManager.ts:87` bỏ job đang chờ mà run vẫn `queued`. Xử lý cùng nhánh worker lỗi trong [00011](00011-trang-test-va-dieu-phoi-run.md) và yêu cầu ba test hồi quy RunOrchestrator đạt.
+2. **Nghiêm trọng — mâu thuẫn trong thiết kế chấm điểm.** `packages/evaluator/src/scoreRun.ts:33` bỏ qua các trial bắt buộc gọi thuộc `noisy`, `edge_input`, `conflict` khi tính Success. Chốt mẫu số, đồng bộ công thức và hợp đồng prompt set trong [00004](00004-hop-dong-du-lieu-va-cham-diem.md), rồi yêu cầu các test Contracts đạt theo hợp đồng đã chốt.
+3. **Nên sửa — bổ sung test nghiệm thu đầu-cuối.** Mở rộng `apps/server/src/e2e.live.test.ts:43` để tạo suite qua mỗi CLI, xác nhận đủ 12 trial và 5 điểm với fixture có dữ liệu cho từng tiêu chí, rồi kiểm tra container và tệp tạm theo chính sách giữ sau run. Yêu cầu test nghiệm thu đạt khi CLI khả dụng.
 
 ## Checklist kiểm thử
 

@@ -74,4 +74,22 @@ describe('settings routes', () => {
     expect(done.error).toMatch(/failed to solve/)
     expect(readFileSync(ctx.jobs.logFile(job.id), 'utf8')).toBe('')
   })
+  it('masks known secrets and reports exit code when verify fails', async () => {
+    const ctx = createTestContext({
+      dockerExec: async (args) => {
+        if (args[0] === 'exec') return { code: 37, signal: null, stdout: '', stderr: 'auth failed with sk-super-secret', timedOut: false, aborted: false }
+        return { code: 0, signal: null, stdout: args[0] === 'run' ? '1.6.1\n@@@\n{"packages":[]}' : 'cid', stderr: '', timedOut: false, aborted: false }
+      },
+    })
+    mkdirSync(ctx.paths.piConfigDir, { recursive: true })
+    writeFileSync(join(ctx.paths.piConfigDir, 'env.json'), JSON.stringify({ OPENAI_API_KEY: 'sk-super-secret' }))
+    const res = await createApp(ctx).request('/api/settings/verify', json({}, 'POST'))
+    const job = await res.json()
+    const done = await ctx.jobs.wait(job.id)
+    expect(done.status).toBe('failed')
+    expect(done.error).toMatch(/exit 37/)
+    const log = readFileSync(ctx.jobs.logFile(job.id), 'utf8')
+    expect(log).not.toContain('sk-super-secret')
+    expect(log).toContain('********')
+  })
 })

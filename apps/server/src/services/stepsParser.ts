@@ -37,6 +37,38 @@ export function numberedItems(body: string): string[] {
   return (ok.find((l) => l.preferred) ?? ok[0])?.items ?? []
 }
 
+/**
+ * Các mục `## Step N` / `## Bước N`: văn bản của bước cộng lệnh trong code fence (mỗi dòng lệnh bọc trong `…`
+ * để dùng chung mapStep). Chỉ trả về khi có ≥ 2 mục.
+ */
+export function headingSteps(body: string): string[] {
+  const sections: string[][] = []
+  let current: string[] | null = null
+  let inFence = false
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*```/.test(line)) {
+      inFence = !inFence
+      continue
+    }
+    if (!inFence) {
+      const h = /^#{1,6}\s+(?:step|bước)\s*\d+\b[:.)\s-]*(.*)$/i.exec(line)
+      if (h) {
+        current = h[1]?.trim() ? [h[1].trim()] : []
+        sections.push(current)
+        continue
+      }
+      if (/^#{1,6}\s/.test(line)) {
+        current = null
+        continue
+      }
+      if (current && line.trim()) current.push(line.trim())
+    } else if (current && line.trim() && !line.includes('`')) {
+      current.push(`\`${line.trim()}\``)
+    }
+  }
+  return sections.length >= 2 ? sections.map((x) => x.join(' ')) : []
+}
+
 const REPLY = /^(reply|respond|answer|report|tell|confirm|summari[sz]e (?:the )?result|trả lời|báo lại|phản hồi)\b/i
 const WRITE = /\b(write|save|create|output to|store|ghi|lưu|tạo)\b/i
 const READ = /\b(read|open|load|consult|đọc|xem)\b/i
@@ -63,7 +95,8 @@ export function mapStep(text: string, index: number): StepSpec | 'skip' | null {
 /** Parse tất định; trả null khi không đủ chắc chắn (cần agent CLI). */
 export function parseSteps(skillMd: string): ProcessSpec | null {
   const body = parseFrontmatter(skillMd)?.body ?? skillMd
-  const items = numberedItems(body)
+  let items = numberedItems(body)
+  if (items.length < 2) items = headingSteps(body)
   if (items.length < 2) return null
   const steps: StepSpec[] = []
   for (const [i, text] of items.entries()) {

@@ -52,11 +52,54 @@ describe('suite generation', () => {
     expect(job.result).toMatchObject({ created: ['csv-summary-good'], invalid: [{ folder: 'wrong-name' }] })
   })
 
+  it('returns the completed suite job to a client that opens a new stream', async () => {
+    const { ctx, app } = setup((o) => writeCase(o.cwd, 'csv-summary-basic', idx('basic')))
+    const response = await app.request('/api/suites/generate', post({ skill: 'csv-summary', cli: 'claude' }))
+    const { id } = await response.json()
+    const firstConnection = await app.request(`/api/jobs/${id}/events`)
+    await firstConnection.body?.cancel()
+
+    await ctx.jobs.wait(id)
+    const reconnect = await app.request(`/api/jobs/${id}/events`)
+    const events = await reconnect.text()
+
+    expect(events).toContain('"status":"succeeded"')
+    expect(events).toContain('csv-summary-basic')
+  })
+
+  it('fails without publishing a suite whose workspace is a file', async () => {
+    const { ctx, app } = setup((o) => {
+      writeCase(o.cwd, 'csv-summary-basic', idx('basic'))
+      writeFileSync(join(o.cwd, 'out', 'csv-summary-basic', 'workspace'), 'not a directory')
+    })
+    const response = await app.request('/api/suites/generate', post({ skill: 'csv-summary', cli: 'claude' }))
+    expect(response.status).toBe(202)
+    const job = await ctx.jobs.wait((await response.json()).id)
+
+    expect(job.status).toBe('failed')
+    expect(existsSync(join(ctx.paths.testsuitesDir, 'csv-summary-basic'))).toBe(false)
+  })
+
   it('renames the case on conflict instead of overwriting', async () => {
     const { ctx, app } = setup((o) => writeCase(o.cwd, 'csv-summary-basic', idx('basic')))
     for (let i = 0; i < 2; i++) await ctx.jobs.wait((await (await app.request('/api/suites/generate', post({ skill: 'csv-summary', cli: 'claude' }))).json()).id)
     const moved = JSON.parse(readFileSync(join(ctx.paths.testsuitesDir, 'csv-summary-basic-2', 'index.json'), 'utf8'))
     expect(moved.case).toBe('basic-2')
+  })
+
+  it('retries once and fails when the agent produces no cases', async () => {
+    let attempts = 0
+    const { ctx, app } = setup((options) => {
+      attempts += 1
+      if (attempts === 2) expect(options.prompt).toContain('Agent không tạo case nào')
+    })
+    const response = await app.request('/api/suites/generate', post({ skill: 'csv-summary', cli: 'claude' }))
+    expect(response.status).toBe(202)
+    const job = await ctx.jobs.wait((await response.json()).id)
+
+    expect(attempts).toBe(2)
+    expect(job).toMatchObject({ status: 'failed', error: expect.stringContaining('Không có case hợp lệ') })
+    expect(await (await app.request('/api/suites?skill=csv-summary')).json()).toEqual([])
   })
 
   it('fails the job when the agent errors or writes nothing', async () => {

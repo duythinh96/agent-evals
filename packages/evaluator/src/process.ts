@@ -24,7 +24,7 @@ export function matches(call: ObservedCall, m: StepMatcher): boolean {
 /**
  * strict: LCS giữa chuỗi tool call và các bước bắt buộc theo thứ tự.
  * partial: tỉ lệ bước bắt buộc xuất hiện ở bất kỳ vị trí nào.
- * Mỗi bước cấm bị vi phạm trừ 0.25, sàn 0. Trả về null khi không có bước bắt buộc.
+ * Mỗi lần vi phạm bước cấm trừ 0.25, sàn 0. Trả về null khi không có bước bắt buộc.
  */
 export function scoreProcess(calls: ObservedCall[], spec: ProcessSpec): ProcessResult | null {
   const required = spec.steps.filter((s) => !s.optional)
@@ -58,8 +58,10 @@ export function scoreProcess(calls: ObservedCall[], spec: ProcessSpec): ProcessR
     }
   }
 
-  const forbiddenHits = spec.forbidden.filter((f) => calls.some((c) => matches(c, f.match))).map((f) => f.id)
-  const raw = matchedIds.length / required.length - FORBIDDEN_PENALTY * forbiddenHits.length
+  const hitCounts = spec.forbidden.map((f) => ({ id: f.id, count: calls.filter((c) => matches(c, f.match)).length }))
+  const forbiddenHits = hitCounts.filter((h) => h.count > 0).map((h) => h.id)
+  const violations = hitCounts.reduce((a, h) => a + h.count, 0)
+  const raw = matchedIds.length / required.length - FORBIDDEN_PENALTY * violations
   return {
     score: Math.max(0, raw),
     matched: matchedIds,

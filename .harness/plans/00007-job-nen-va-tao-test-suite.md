@@ -1,10 +1,12 @@
 ---
 title: "Job nền và tạo test suite bằng Claude/Codex"
 description: "JobManager chạy process tách khỏi request, adapter Claude Code/Codex, trang Test suites với danh sách, textbox, chọn CLI, Submit và tiến độ."
-state: reviewable
+state: direct
 status: idle
 modules: [server, web]
 depends_on: ["00004", "00006"]
+review: "0/3"
+approve: false
 ---
 
 # Job nền và tạo test suite bằng Claude/Codex
@@ -92,6 +94,9 @@ Mặc định: CLI chạy với quyền ghi chỉ trong `staging/out/` (Claude `
 
 ## Kết quả kiểm tra của agent
 
+- Nhóm C (2026-12-01): `npx vitest run apps/server/src/routes/suites` đạt 8/8. Sửa `apps/server/src/sse.ts`: stream SSE chờ ghi xong sự kiện cuối trước khi đóng, nên client mở stream sau khi job xong nhận đủ `status: succeeded` và kết quả. Sửa `validateOutput` (`suiteGenerator.ts`): `workspace` là tệp → case không hợp lệ, job `failed`, không publish suite.
+- Chưa xác minh: tạo suite thật bằng Claude/Codex (hết hạn mức), thao tác trên trình duyệt.
+
 2026-11-26:
 
 - Step 1 (JobManager) đã làm trong 00005.
@@ -100,6 +105,17 @@ Mặc định: CLI chạy với quyền ghi chỉ trong `staging/out/` (Claude `
 - Chưa chạy tạo suite thật bằng CLI qua UI; sẽ kiểm ở bước đầu-cuối (00011).
 
 ## Feedback
+
+### Code review (2026-12-01)
+
+Kết luận **feedback**, checklist 0/3. Hai test hồi quy thuộc plan đang fail. Giữ nguyên code sản phẩm và checkbox.
+
+- **A. Thay đổi code.** Nghiêm trọng ở `apps/server/src/services/suiteGenerator.ts:72`. Nếu CLI tạo một tệp tại đường dẫn `workspace`, validator vẫn đưa case vào danh sách hợp lệ và job báo `succeeded`. Runner cần một thư mục để dựng workspace cho trial. Kiểm tra kiểu và phạm vi của đường dẫn workspace trước khi publish, đưa case lỗi vào lượt sửa và yêu cầu pass test `fails without publishing a suite whose workspace is a file`.
+- **B. Logic theo yêu cầu.** Nghiêm trọng ở `apps/server/src/sse.ts:13` và `apps/web/src/components/JobPanel.tsx:30`. Khi mở lại SSE sau lúc job hoàn tất, test nhận body rỗng. Handler kết thúc stream mà chưa đợi ghi snapshot terminal. Fallback GET chỉ cập nhật badge, nên có thể bỏ qua callback tải lại danh sách suite. Đợi gửi xong snapshot trước khi đóng SSE và xử lý trạng thái terminal nhất quán ở SSE lẫn GET. Yêu cầu pass test `returns the completed suite job to a client that opens a new stream` và xác minh danh sách cập nhật khi quay lại trang. Nên sửa ở `apps/web/src/pages/TestSuites.tsx:105`. Năm job mới nhất có thể che job cũ vẫn đang chạy khi nhiều job mới bị hủy. Lấy toàn bộ job đang hoạt động và giới hạn riêng lịch sử đã hoàn tất.
+- **C. Tests.** `npm test -w apps/server` thiếu script trong workspace. Dùng `npm test -- apps/server` từ gốc, 55 pass, 11 fail. Hai fail thuộc plan nêu trên. Chín fail còn lại thuộc skills, reports và run orchestration. `npm run typecheck` báo hai nơi gọi `RunsRepo.saveTrial` sai số đối số ở `reports.test.ts:24` và `runOrchestrator.ts:213`, ngoài phạm vi 00007. `npm run build` pass. `npm run test:live -- apps/server/src/agents/agents.live.test.ts` pass 2/2 ở chế độ đọc. Test mới `retries once and fails when the agent produces no cases` pass, xác nhận retry đúng một lần rồi fail và danh sách suite vẫn rỗng.
+- **D. Tái sử dụng.** Generator dùng registry CLI, schema và JobManager dùng chung. Trang dùng `JobPanel` thay vì tự triển khai SSE. Sửa lỗi snapshot ở handler SSE dùng chung.
+- **E. Thiết kế và tài liệu.** Nên sửa ở `apps/server/src/services/suiteGenerator.ts:121` và `apps/server/src/agents/claudeCli.ts:40`. Plan yêu cầu ghi giới hạn ở `staging/out/` và bản sao skill chỉ đọc, nhưng CLI chạy từ staging với chỉ dẫn bằng prompt để giới hạn ghi trong `out/`. Cần thực thi giới hạn quyền ghi và kiểm tra bằng test, hoặc chốt lại yêu cầu. Code và README server cũng dùng thời hạn SIGKILL 5 giây, plan ghi 10 giây. Đồng bộ quyết định và sửa lệnh kiểm thử trong plan.
+- **F. Checklist.** Claude Submit và Codex Submit qua UI chưa xác minh. Luồng đóng tab/mở lại có lỗi tái hiện ở SSE khi job đã hoàn tất. Điểm 0/3.
 
 ## Checklist kiểm thử
 

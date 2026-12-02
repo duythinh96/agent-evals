@@ -11,7 +11,15 @@ export const job = z.object({
   kind: jobKind,
   title: z.string(),
   status: jobStatus,
-  progress: z.object({ done: z.number(), total: z.number(), message: z.string() }).nullable(),
+  progress: z
+    .object({
+      done: z.number(),
+      total: z.number(),
+      message: z.string(),
+      /** Đang chờ (nghỉ giữa test hoặc chờ thử lại) đến thời điểm này (ISO) và lý do. */
+      wait: z.object({ until: z.string(), reason: z.string() }).optional(),
+    })
+    .nullable(),
   logTail: z.array(z.string()),
   result: z.unknown().optional(),
   error: z.string().optional(),

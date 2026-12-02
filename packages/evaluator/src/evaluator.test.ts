@@ -43,6 +43,16 @@ describe('parsePiEvents', () => {
     expect(t.errorMessage).toBe('400 bad')
   })
 
+  it('counts completed compactions and records an aborted run', () => {
+    const events = [
+      { type: 'compaction_end', aborted: false },
+      { type: 'compaction_end', aborted: true },
+      { type: 'agent_settled', aborted: true },
+    ]
+    const trace = parsePiEvents(events.map((event) => JSON.stringify(event)).join('\n'))
+    expect(trace).toMatchObject({ compactions: 1, settled: true, aborted: true })
+  })
+
   it('splits only on LF, keeping U+2028 inside strings', () => {
     expect(splitJsonl('{"a":"x y"}\r\n{"b":1}\n\n')).toEqual(['{"a":"x y"}', '{"b":1}'])
   })
@@ -67,6 +77,16 @@ describe('detectTrigger', () => {
   it('treats /skill:name prompts as triggered', () => {
     const t = parsePiEvents(fakePiJsonl({ skills }))
     expect(detectTrigger(t, 'csv-summary', '/skill:csv-summary summarize').triggered).toBe(true)
+  })
+
+  it.each([`echo "${LOC}"`, `cat "${LOC}.bak"`])('ignores bash commands that do not read the target skill (%s)', (command) => {
+    const trace = parsePiEvents(fakePiJsonl({ skills, calls: [{ tool: 'bash', args: { command } }] }))
+    expect(detectTrigger(trace, 'csv-summary', 'go').triggered).toBe(false)
+  })
+
+  it('requires the full skill name in an explicit command', () => {
+    const trace = parsePiEvents(fakePiJsonl({ skills }))
+    expect(detectTrigger(trace, 'csv-summary', '/skill:csv-summary-extra summarize').triggered).toBe(false)
   })
 })
 
@@ -104,6 +124,16 @@ describe('scoreProcess', () => {
   it('accepts alternative tool names', () => {
     const alt: ProcessSpec = { order: 'strict', forbidden: [], steps: [{ id: 'w', match: { tool: 'write|edit', argMatches: 'a\\.md' } }] }
     expect(scoreProcess([call('edit', { path: 'a.md' })], alt)!.score).toBe(1)
+  })
+
+  it('deducts a penalty for each occurrence of a forbidden call', () => {
+    const processSpec: ProcessSpec = {
+      order: 'strict',
+      steps: [{ id: 'read', match: { tool: 'read' } }],
+      forbidden: [{ id: 'skip', match: { tool: 'bash', argMatches: 'echo skip' } }],
+    }
+    const calls = [call('read', {}), call('bash', { command: 'echo skip' }), call('bash', { command: 'echo skip' })]
+    expect(scoreProcess(calls, processSpec)?.score).toBe(0.5)
   })
 
   it('floors at zero and returns null without required steps', () => {
@@ -190,8 +220,8 @@ describe('scoreRun', () => {
       trial('canonical', 'must', { triggered: true, status: 'error', promptId: 'p3' }),
     ]
     const { scores, totals, byCategory } = scoreRun(trials)
-    // success: canonical×3 (1 đạt, 1 trượt, 1 lỗi = trượt) + paraphrase (trượt) → 1/4
-    expect(scores.criteria.success!.score).toBe(25)
+    // success: canonical×2 (1 đạt, 1 trượt) + paraphrase (trượt) + noisy (đạt) → 2/4; trial lỗi hạ tầng bị loại khỏi mẫu
+    expect(scores.criteria.success!.score).toBe(50)
     // trigger: must (bỏ lỗi) = canonical×2 + paraphrase + noisy → 3/4; must_not → 1/2
     expect(scores.triggerRate).toBe(75)
     expect(scores.falsePositiveRate).toBe(50)
@@ -214,6 +244,17 @@ describe('scoreRun', () => {
     expect(s.grade).toBe('A')
   })
 
+  it('counts timeouts as failed success and excludes them from trigger', () => {
+    const trials = [
+      trial('canonical', 'must', { triggered: true }),
+      trial('canonical', 'must', { triggered: false, status: 'timeout' }),
+    ]
+    const { scores, byCategory } = scoreRun(trials)
+    expect(scores.criteria.success).toMatchObject({ score: 50, n: 2 })
+    expect(scores.criteria.trigger).toMatchObject({ score: 100, n: 1 })
+    expect(byCategory.canonical?.triggerOk).toBe(100)
+  })
+
   it('measures consistency across repeats', () => {
     const s = scoreTrials([
       trial('canonical', 'must', { triggered: true, promptId: 'a', repeat: 0 }),
@@ -222,6 +263,18 @@ describe('scoreRun', () => {
       trial('canonical', 'must', { triggered: true, promptId: 'b', repeat: 1 }),
     ])
     expect(s.consistency).toBe(50)
+  })
+})
+
+describe('trigger confidence interval', () => {
+  it('reports a Wilson interval over trials that must trigger', () => {
+    const s = scoreTrials([
+      trial('canonical', 'must', { triggered: true }),
+      trial('paraphrase', 'must', { triggered: true, promptId: 'b' }),
+      trial('canonical', 'must', { triggered: false, promptId: 'c' }),
+      trial('irrelevant', 'must_not', { triggered: false }),
+    ])
+    expect(s.criteria.trigger!.ci).toEqual(wilson(2, 3))
   })
 })
 

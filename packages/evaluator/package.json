@@ -3,6 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "dependencies": { "@agent-evals/contracts": "*" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@agent-evals/contracts": "*"
+  },
+  "scripts": {
+    "test": "vitest run --root ../.. packages/evaluator"
+  }
 }

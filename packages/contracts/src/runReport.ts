@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentCli } from './common.ts'
+import { piThinking, rateLimitSec } from './piSettings.ts'
 import { promptCategory } from './promptCategory.ts'
 import { scores } from './scoring.ts'
 
@@ -13,6 +14,10 @@ export const runConfig = z.object({
   stepsExtractor: agentCli.optional(),
   model: z.string().optional(),
   concurrency: z.number().int().min(1).max(8).optional(),
+  rateLimitSec: rateLimitSec.optional(),
+  thinking: piThinking.optional(),
+  /** Run nguồn của bộ prompt được dùng lại; thiếu = sinh mới. */
+  reusePromptsFrom: z.string().optional(),
 })
 export type RunConfig = z.infer<typeof runConfig>
 
@@ -24,6 +29,8 @@ export const runEnv = z.object({
   piVersion: z.string(),
   model: z.string().optional(),
   skillHash: z.string(),
+  /** Commit pi-ext thực tế trong image; run cũ thiếu giá trị. */
+  piExtCommit: z.string().optional(),
   stepsSource: z.string().optional(),
 })
 export type RunEnv = z.infer<typeof runEnv>

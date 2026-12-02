@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { testCase } from '@agent-evals/contracts'
 import { defaultRunnerConfig } from './defaults.ts'
 import { Docker, type DockerExec } from './docker.ts'
@@ -55,6 +55,9 @@ const isPi = (a: string[]) => a[0] === 'exec' && a.includes('pi') && a.includes(
 describe('piCommand', () => {
   it('puts the prompt after -- with model and extra args', () => {
     expect(piCommand({ ...defaultRunnerConfig(), model: 'p/m', piArgs: ['--thinking', 'low'] }, '-x')).toEqual(['pi', '-p', '--mode', 'json', '--no-session', '--model', 'p/m', '--thinking', 'low', '--', '-x'])
+    expect(piCommand({ ...defaultRunnerConfig(), thinking: 'off' }, 'x')).toEqual(['pi', '-p', '--mode', 'json', '--no-session', '--thinking', 'off', '--', 'x'])
+    // piArgs tự đặt --thinking thì không thêm lần nữa.
+    expect(piCommand({ ...defaultRunnerConfig(), thinking: 'off', piArgs: ['--thinking', 'low'] }, 'x').filter((a) => a === '--thinking')).toHaveLength(1)
   })
 })
 
@@ -121,9 +124,56 @@ describe('runTrial', () => {
     expect(calls.some((a) => a.includes('test'))).toBe(false)
     expect(calls.at(-1)![0]).toBe('rm')
   })
+
+  it('removes the container and staging files when copying the workspace fails', async () => {
+    const { docker, calls } = fakeDocker((args) => {
+      if (args[0] === 'create') return { stdout: 'cid' }
+      if (args[0] === 'cp' && args[2] === 'cid:/workspace') {
+        return { code: 1, stderr: 'workspace copy failed' }
+      }
+    })
+    const s = spec()
+    try {
+      const result = await runTrial(docker, s)
+
+      expect(result).toMatchObject({ status: 'error', error: expect.stringContaining('workspace copy failed') })
+      expect(calls.some(isPi)).toBe(false)
+      expect(calls.at(-1)).toEqual(['rm', '-f', '-v', 'cid'])
+      expect(existsSync(join(s.outDir, 'stage'))).toBe(false)
+    } finally {
+      rmSync(dirname(s.outDir), { recursive: true, force: true })
+    }
+  })
 })
 
 describe('janitor', () => {
+  it('counts only images that Docker successfully removes', async () => {
+    const { docker } = fakeDocker((args) => {
+      if (args[0] === 'image' && args[1] === 'ls') {
+        return { stdout: 'agent-evals/pi-runner:current\nagent-evals/pi-runner:in-use\nagent-evals/pi-runner:unused\n' }
+      }
+      if (args[0] === 'image' && args[1] === 'rm' && args[2] === 'agent-evals/pi-runner:in-use') {
+        return { code: 1, stderr: 'image is in use' }
+      }
+    })
+    const root = mkdtempSync(join(tmpdir(), 'janitor-images-'))
+    try {
+      const report = await cleanup(docker, {
+        runsTmpDir: join(root, 'runs'),
+        jobsTmpDir: join(root, 'jobs'),
+        activeIds: new Set(),
+        tmpDays: 7,
+        jobDays: 3,
+        containerMaxAgeMin: 120,
+        removeImagesExcept: 'agent-evals/pi-runner:current',
+      })
+
+      expect(report.images).toBe(1)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it('removes stale containers, old tmp dirs and old images only', async () => {
     const now = Date.now()
     const { docker, calls } = fakeDocker((a) => {

@@ -12,6 +12,7 @@
     "@agent-evals/evaluator": "*",
     "@agent-evals/runner": "*",
     "@hono/node-server": "^2.1.11",
+    "agent-skill-evals": "^0.1.2",
     "fflate": "^0.8.3",
     "hono": "^4.13.22",
     "zod": "^4.6.7"

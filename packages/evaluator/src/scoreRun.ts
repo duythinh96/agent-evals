@@ -18,6 +18,9 @@ const counts = (t: TrialResult, c: Criterion) => CATEGORY_INFO[t.category].count
 /** Lỗi hạ tầng hoặc bị hủy: không nói gì về skill. */
 const infra = (t: TrialResult) => t.status === 'error' || t.status === 'cancelled'
 
+/** Trial không đưa vào mẫu trigger: lỗi hạ tầng, bị hủy hoặc hết giờ. */
+const noTrigger = (t: TrialResult) => infra(t) || t.status === 'timeout'
+
 function rate(k: number, n: number, detail?: string): CriterionScore | null {
   if (n === 0) return null
   return { score: round1((k / n) * 100), n, ci: wilson(k, n), ...(detail ? { detail } : {}) }
@@ -30,7 +33,7 @@ function passed(t: TrialResult): boolean {
 }
 
 export function scoreTrials(trials: TrialResult[]): Scores {
-  const succ = trials.filter((t) => counts(t, 'success') && t.status !== 'cancelled' && t.success !== null)
+  const succ = trials.filter((t) => counts(t, 'success') && !infra(t) && t.success !== null)
   const success = rate(succ.filter((t) => t.success).length, succ.length)
 
   const proc = trials.filter((t) => counts(t, 'process') && !infra(t) && t.process !== null)
@@ -38,7 +41,7 @@ export function scoreTrials(trials: TrialResult[]): Scores {
     ? { score: round1(mean(proc.map((t) => t.process!.score)) * 100), n: proc.length }
     : null
 
-  const trig = trials.filter((t) => !infra(t))
+  const trig = trials.filter((t) => !noTrigger(t))
   const must = trig.filter((t) => t.expectTrigger === 'must')
   const mustNot = trig.filter((t) => t.expectTrigger === 'must_not')
   const recall = must.length ? must.filter((t) => t.triggered).length / must.length : null
@@ -48,11 +51,13 @@ export function scoreTrials(trials: TrialResult[]): Scores {
     ? {
         score: round1(mean(sides) * 100),
         n: must.length + mustNot.length,
+        // Wilson CI cho trigger rate (recall) trên các trial bắt buộc nạp skill.
+        ...(must.length ? { ci: wilson(must.filter((t) => t.triggered).length, must.length) } : {}),
         detail: `recall ${recall === null ? 'N/A' : round1(recall * 100)}% · specificity ${specificity === null ? 'N/A' : round1(specificity * 100)}%`,
       }
     : null
 
-  const rob = trials.filter((t) => ROBUSTNESS_CATEGORIES.includes(t.category) && t.status !== 'cancelled')
+  const rob = trials.filter((t) => ROBUSTNESS_CATEGORIES.includes(t.category) && !infra(t))
   const robustness = rate(rob.filter(passed).length, rob.length)
 
   const eff = trials.filter((t) => counts(t, 'efficiency') && t.efficiency !== null)
@@ -66,7 +71,7 @@ export function scoreTrials(trials: TrialResult[]): Scores {
   // Độ ổn định: nhóm theo (suite, prompt) có ≥ 2 lần lặp, tỉ lệ nhóm cho cùng kết quả.
   const groups = new Map<string, boolean[]>()
   for (const t of trials) {
-    if (t.status === 'cancelled') continue
+    if (infra(t)) continue
     const k = `${t.suite}\u0000${t.promptId}`
     groups.set(k, [...(groups.get(k) ?? []), passed(t)])
   }
@@ -87,7 +92,7 @@ export function scoreTrials(trials: TrialResult[]): Scores {
 /** Phân rã: success/process chỉ tính trên loại prompt áp dụng tiêu chí đó (prompt không liên quan không có "thành công"). */
 function breakdown(trials: TrialResult[]): BreakdownRow {
   const succ = trials.filter((t) => counts(t, 'success') && t.success !== null && t.status !== 'cancelled')
-  const trig = trials.filter((t) => !infra(t) && (t.expectTrigger === 'must' || t.expectTrigger === 'must_not'))
+  const trig = trials.filter((t) => !noTrigger(t) && (t.expectTrigger === 'must' || t.expectTrigger === 'must_not'))
   const proc = trials.filter((t) => counts(t, 'process') && t.process !== null && !infra(t))
   return {
     trials: trials.length,

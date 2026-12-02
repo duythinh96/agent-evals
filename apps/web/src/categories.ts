@@ -17,3 +17,15 @@ export const CATEGORIES: { id: PromptCategory; label: string; expect: 'must' | '
 export const CATEGORY_LABEL = Object.fromEntries(CATEGORIES.map((c) => [c.id, c.label])) as Record<PromptCategory, string>
 
 export const EXPECT_LABEL: Record<string, string> = { must: 'phải gọi', must_not: 'không được gọi', either: 'tùy', 'n/a': 'không chấm' }
+
+/** Các mốc nghỉ giữa test (giây); bản sao RATE_LIMIT_LEVELS của contracts. */
+export const RATE_LIMIT_LEVELS = [10, 20, 30, 60] as const
+export const RATE_LIMIT_HINT: Record<number, string> = {
+  10: 'Nhanh · mặc định',
+  20: 'Vừa',
+  30: 'Thận trọng',
+  60: 'Rất chậm, hạn chế 429 nhất',
+}
+
+/** Bản sao PI_THINKING_LEVELS của contracts. */
+export const PI_THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const

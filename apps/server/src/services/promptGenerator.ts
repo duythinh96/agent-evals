@@ -85,6 +85,14 @@ function buildPrompt(i: PromptGenInput, want: CategoryCounts, seen: string[]): s
 }
 
 /** Bộ prompt mới cho một case. `seed`: chỉ dùng prompt gốc (canonical) và biến thể /skill: (explicit). */
+/** Giữ nguyên khi đã gọi đúng `/skill:<name>` (hết chuỗi hoặc theo sau là khoảng trắng); ngược lại thêm tiền tố đúng. */
+function normalizeExplicit(skill: string, text: string): string {
+  const prefix = `/skill:${skill}`
+  if (text === prefix || text.startsWith(`${prefix} `) || text.startsWith(`${prefix}\n`) || text.startsWith(`${prefix}\t`)) return text
+  const other = /^\/skill:\S*\s*/.exec(text)
+  return `${prefix} ${other ? text.slice(other[0].length) : text}`.trimEnd()
+}
+
 export async function generatePromptSet(i: PromptGenInput): Promise<PromptSet> {
   const want = effectiveCounts(i.testCase, i.counts)
   const warnings: string[] = []
@@ -116,7 +124,13 @@ export async function generatePromptSet(i: PromptGenInput): Promise<PromptSet> {
       ...(i.onEvent ? { onEvent: i.onEvent } : {}),
       rawLogFile: join(i.workDir, `prompt-gen-${i.suite}-${attempt + 1}.jsonl`),
     })
-    if (!r.ok) throw new Error(r.error ?? `${i.generator} lỗi khi sinh prompt`)
+    if (!r.ok) {
+      if (i.signal?.aborted) throw new Error(r.error ?? 'Đã hủy')
+      // Đã có prompt hợp lệ thì giữ lại và cảnh báo; chưa có gì thì báo lỗi như cũ.
+      if (prompts.length === 0) throw new Error(r.error ?? `${i.generator} lỗi khi sinh prompt`)
+      warnings.push(`Lần ${attempt + 1}: ${i.generator} lỗi (${(r.error ?? 'không rõ').slice(0, 200)})`)
+      break
+    }
     let parsed
     try {
       parsed = generatedPrompts.parse(agentJson(r))
@@ -128,7 +142,7 @@ export async function generatePromptSet(i: PromptGenInput): Promise<PromptSet> {
       const need = missing[p.category] ?? 0
       if (need <= 0) continue
       let text = p.text.trim()
-      if (p.category === 'explicit' && !text.startsWith(`/skill:${i.skill}`)) text = `/skill:${i.skill} ${text}`
+      if (p.category === 'explicit') text = normalizeExplicit(i.skill, text)
       const why = rejectReason(i.skill, p.category, text)
       if (why) {
         warnings.push(`Bỏ prompt ${p.category}: ${why}`)

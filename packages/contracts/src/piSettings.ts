@@ -1,6 +1,15 @@
 import { z } from 'zod'
 import { budget } from './testCase.ts'
 
+export const PI_THINKING_LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export const piThinking = z.enum(PI_THINKING_LEVELS)
+export type PiThinking = z.infer<typeof piThinking>
+
+/** Các mốc nghỉ giữa test mà người dùng được chọn (giây). */
+export const RATE_LIMIT_LEVELS = [10, 20, 30, 60] as const
+export const rateLimitSec = z.union([z.literal(10), z.literal(20), z.literal(30), z.literal(60)])
+export type RateLimitSec = z.infer<typeof rateLimitSec>
+
 /** data/config/pi/runner.json: cách build image và chạy Pi trong container. */
 export const runnerConfig = z.object({
   piVersion: z.string().min(1),
@@ -10,9 +19,15 @@ export const runnerConfig = z.object({
   installCommands: z.array(z.string().min(1)),
   /** Tham số thêm cho `pi -p --mode json`, ví dụ ["--thinking","low"]. */
   piArgs: z.array(z.string()),
+  /** Mức thinking của Pi (`--thinking`); để trống thì dùng mặc định của model. `off` giúp giảm token và số request. */
+  thinking: piThinking.optional(),
   /** provider/model, để trống thì dùng defaultModel trong settings.json. */
   model: z.string().optional(),
   concurrency: z.number().int().min(1).max(8),
+  /** Nghỉ (giây) sau mỗi test xong rồi mới chạy test tiếp; cũng là thời gian chờ trước khi thử lại lỗi tạm thời. */
+  rateLimitSec: rateLimitSec.default(10),
+  /** Số lần thử lại một trial gặp lỗi tạm thời (429, 502, 503) trước khi ghi lỗi hạ tầng. */
+  transientRetries: z.number().int().min(0).max(20).default(5),
   timeoutSec: z.number().int().positive(),
   /** Đổi localhost/127.0.0.1 trong models.json thành host.docker.internal để container gọi được proxy trên máy. */
   rewriteLocalhost: z.boolean().default(true),

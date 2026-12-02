@@ -23,10 +23,30 @@ describe('testCase', () => {
     }
   })
 
-  it('requires a prompt', () => {
+  it('rejects an empty prompt', () => {
     const r = validateTestCase({ ...example, prompt: '' })
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.errors.join()).toMatch(/prompt/)
+  })
+
+  it('accepts a hand-written suite with only the documented required fields', () => {
+    const result = validateTestCase({
+      schemaVersion: 1,
+      skill: 'csv-summary',
+      case: 'manual',
+      prompt: 'Tóm tắt sales.csv',
+    }, 'csv-summary-manual')
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { workspace: 'workspace', expect: { success: [] }, limits: { timeoutSec: 600 } },
+    })
+  })
+
+  it('reports the field when the prompt is omitted', () => {
+    const result = validateTestCase({ schemaVersion: 1, skill: 'csv-summary', case: 'manual' })
+
+    expect(result).toMatchObject({ ok: false, errors: [expect.stringMatching(/^prompt:/)] })
   })
 
   it('rejects non-kebab case names', () => {
@@ -49,6 +69,11 @@ describe('prompt categories', () => {
   it('has metadata for every category', () => {
     for (const c of PROMPT_CATEGORIES) expect(CATEGORY_INFO[c].guide.length).toBeGreaterThan(10)
     expect(CATEGORY_INFO.irrelevant.expectTrigger).toBe('must_not')
+  })
+
+  it.each(['noisy', 'edge_input', 'conflict'] as const)('counts %s towards success when trigger is required', (category) => {
+    expect(CATEGORY_INFO[category].expectTrigger).toBe('must')
+    expect(CATEGORY_INFO[category].countsFor).toContain('success')
   })
 
   it('rejects workspace override escaping the workspace', () => {
@@ -75,6 +100,10 @@ describe('scoring constants', () => {
 })
 
 describe('json schemas', () => {
+  it('exports a JSON schema for the stored prompt set', () => {
+    expect(jsonSchemas).toHaveProperty('promptSet', expect.any(Function))
+  })
+
   it('exports JSON schema for agent CLIs', () => {
     const s = jsonSchemas.testCase() as { required?: string[] }
     expect(s.required).toContain('prompt')

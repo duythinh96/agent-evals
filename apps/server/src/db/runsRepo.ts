@@ -20,14 +20,26 @@ export class RunsRepo {
     return r ? runReport.parse(JSON.parse(r.data)) : null
   }
 
-  listRuns(opts: { skill?: string; limit?: number } = {}): RunReport[] {
-    const limit = opts.limit ?? 100
-    const rows = (
-      opts.skill
-        ? this.db.prepare('SELECT data FROM runs WHERE skill = ? ORDER BY created_at DESC LIMIT ?').all(opts.skill, limit)
-        : this.db.prepare('SELECT data FROM runs ORDER BY created_at DESC LIMIT ?').all(limit)
-    ) as { data: string }[]
+  /** `limit: null` lấy toàn bộ lịch sử (dùng cho tổng hợp report). */
+  listRuns(opts: { skill?: string; limit?: number | null; active?: boolean } = {}): RunReport[] {
+    const limit = opts.limit === undefined ? 100 : opts.limit
+    const where: string[] = []
+    const args: (string | number)[] = []
+    if (opts.skill) {
+      where.push('skill = ?')
+      args.push(opts.skill)
+    }
+    if (opts.active) where.push(`status IN ('queued', 'running')`)
+    const sql = `SELECT data FROM runs${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC${limit === null ? '' : ' LIMIT ?'}`
+    const rows = this.db.prepare(sql).all(...args, ...(limit === null ? [] : [limit])) as { data: string }[]
     return rows.map((r) => runReport.parse(JSON.parse(r.data)))
+  }
+
+  /** Run còn queued/running khi server dừng không thể tiếp tục. */
+  failInterruptedRuns(now: string): number {
+    const stuck = this.listRuns({ active: true, limit: null })
+    for (const r of stuck) this.saveRun({ ...r, status: 'failed', error: 'Server khởi động lại khi run đang chạy', finishedAt: now })
+    return stuck.length
   }
 
   skills(): string[] {
@@ -38,11 +50,11 @@ export class RunsRepo {
     this.db.prepare('DELETE FROM runs WHERE id = ?').run(id)
   }
 
-  saveTrial(skill: string, t: TrialResult): void {
+  saveTrial(runId: string, skill: string, t: TrialResult): void {
     const v = trialResult.parse(t)
     this.db
-      .prepare('INSERT INTO trials (id, run_id, skill, data, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data')
-      .run(v.trialId, v.runId, skill, JSON.stringify(v), new Date().toISOString())
+      .prepare('INSERT INTO trials (id, run_id, skill, data, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(run_id, id) DO UPDATE SET data = excluded.data')
+      .run(v.trialId, runId, skill, JSON.stringify(v), new Date().toISOString())
   }
 
   trials(runId: string): TrialResult[] {

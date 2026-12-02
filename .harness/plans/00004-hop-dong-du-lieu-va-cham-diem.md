@@ -1,10 +1,12 @@
 ---
 title: "Hợp đồng dữ liệu, loại prompt và công thức chấm"
 description: "Zod schema cho index.json test case, prompt set, kết quả trial, report, settings; tài liệu công thức chấm 5 tiêu chí."
-state: reviewable
+state: direct
 status: idle
 modules: [contracts]
 depends_on: ["00003"]
+review: "1/1"
+approve: false
 ---
 
 # Hợp đồng dữ liệu, loại prompt và công thức chấm
@@ -143,7 +145,30 @@ Không có. Đã chốt ở plan tổng: bước process trích từ `SKILL.md`,
 - `npm run typecheck` exit 0; check-links 0 lỗi.
 - Điều chỉnh: thêm `job`, `scoring` (trọng số, `gradeFor`), `runnerConfig`/`piConfigView`/`piConfigUpdate`; ví dụ đặt ở `examples/skills/csv-summary` và `examples/testsuites/csv-summary-basic`. Loại `vague` tính robustness khi trial chạy xong không lỗi (ghi ở `docs/contracts/scoring.md`).
 
+2026-12-01 (xử lý feedback review):
+- Success: `noisy`, `edge_input`, `conflict` tính vào success (metadata + `docs/contracts/scoring.md`). Xuất `jsonSchemas.promptSet`; thêm script `test` cho contracts/evaluator; ghi rõ promptSet lưu so với payload CLI.
+- `npm test -w packages/contracts` 17/17, `npm test -w packages/evaluator` đạt; typecheck không lỗi trong packages/contracts, packages/evaluator.
+
 ## Feedback
+
+### Code review (2026-12-01)
+
+Kết luận: yêu cầu xử lý sai lệch công thức Success và chạy pass các test mới theo hợp đồng đã chốt.
+
+- **A. Thay đổi code.** Đối chiếu commit `f844497` và các thay đổi sau đó trong Contracts. Schema và type dùng chung qua `z.infer`. Review bổ sung test và giữ nguyên code sản phẩm.
+- **B. Logic theo yêu cầu.** Mẫu parse được, có đủ 10 loại prompt và trọng số tổng 100. Công thức Success, bảng loại prompt và định dạng prompt set cần thống nhất theo các mục bên dưới.
+- **C. Tests.** `npm test -w packages/contracts` lỗi vì workspace thiếu script `test`. Chạy `npm test -- packages/contracts packages/evaluator` được 37/41 test pass. Hai test cho mẫu tối thiểu và thiếu hẳn `prompt` pass. Ba test về Success và test mới cho JSON Schema của `promptSet` fail. Typecheck pass.
+- **D. Trùng lặp.** `rg` xác nhận Evaluator lấy `countsFor` từ `CATEGORY_INFO` và repository dùng `promptSet.parse` khi đọc/ghi. Bảng phân loại trong tài liệu cần khớp với metadata được dùng lúc chấm.
+- **E. Tương đồng và tài liệu.** Đối chiếu bảng prompt của 00002, công thức của 00004, README Contracts và các call site chấm điểm/lưu prompt set. Kiểm tra link và secret không phát hiện vấn đề.
+- **F. Checklist kiểm thử (1/1).** Xác minh bảng trường bắt buộc đủ để viết tay một `index.json` hợp lệ bằng test mẫu tối thiểu. Giữ checkbox để người dùng xác nhận.
+
+**Vấn đề cần xử lý**
+
+1. **Nghiêm trọng — Success loại ba nhóm trial bắt buộc gọi skill.** `packages/contracts/src/promptCategory.ts:58`, `:70`, `:76` đặt `noisy`, `edge_input`, `conflict` là `must` nhưng thiếu `success` trong `countsFor`. `packages/evaluator/src/scoreRun.ts:33` dùng metadata đó để chọn mẫu. Run có một `canonical` đạt và một `noisy` trượt được S = 100% thay vì 50% theo công thức 00004, làm lệch điểm tổng. Công thức 00004 và bảng loại prompt trong thiết kế 00002 đang mâu thuẫn về mẫu số. Nếu giữ công thức 00004, cập nhật metadata và bảng tài liệu để ba test mới ở `packages/contracts/src/contracts.test.ts:74` pass. Nếu chốt theo bảng loại prompt, cập nhật công thức trong plan và tài liệu, rồi kiểm thử cả tử số và mẫu số theo quyết định đó.
+2. **Nên sửa — Chốt hợp đồng prompt set đã triển khai.** `packages/contracts/src/promptSet.ts:30` dùng `suite` và hỗ trợ `seed`/`reuse`, trong khi plan mô tả `runId`, `case` và hai CLI. `packages/contracts/src/index.ts:18` xuất schema cho payload sinh prompt `generatedPrompts`; Step 1 ghi schema cho `promptSet`. Repository đã gắn `runId` ở cột SQLite, nên có thể giữ dạng lưu hiện tại, ghi rõ sự khác nhau giữa payload CLI và bản ghi lưu, rồi xuất thêm schema từ `promptSet` để test mới pass theo Step 1. Nếu payload CLI là phạm vi đã chốt, cập nhật Step 1 và test tương ứng theo quyết định đó.
+3. **Nên sửa — Lệnh kiểm thử trong plan không chạy được.** `packages/contracts/package.json:1` chưa có script `test`. Cập nhật lệnh plan theo README Contracts và chạy lại Contracts, Evaluator và typecheck trước khi bàn giao review.
+
+**Phạm vi:** `00003` hiện là `reviewable`, chưa đáp ứng điều kiện phụ thuộc cho lượt triển khai tiếp theo. Lượt này kiểm tra bản code đã có và chỉ sửa test của Contracts.
 
 ## Checklist kiểm thử
 

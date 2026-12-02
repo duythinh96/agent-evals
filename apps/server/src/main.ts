@@ -8,6 +8,7 @@ import { defaultAgents } from './agents/index.ts'
 import { createApp } from './app.ts'
 import type { AppContext } from './context.ts'
 import { openDb } from './db/open.ts'
+import { RunsRepo } from './db/runsRepo.ts'
 import { JobManager } from './jobs/jobManager.ts'
 import { ensureDirs, resolvePaths } from './paths.ts'
 import { startJanitor } from './services/maintenance.ts'
@@ -18,6 +19,8 @@ const db = openDb(paths.dbFile)
 const jobs = new JobManager(db, paths.jobsTmpDir)
 const interrupted = jobs.recover()
 if (interrupted) console.warn(`Đánh dấu failed ${interrupted} job bị gián đoạn do server khởi động lại`)
+const stuckRuns = new RunsRepo(db).failInterruptedRuns(new Date().toISOString())
+if (stuckRuns) console.warn(`Đánh dấu failed ${stuckRuns} run bị gián đoạn do server khởi động lại`)
 
 const ctx: AppContext = {
   paths,

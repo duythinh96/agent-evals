@@ -42,17 +42,55 @@ export function safeRelPath(p: string): string {
 /** Bỏ thư mục gốc chung (khi upload cả thư mục hoặc zip có thư mục bọc ngoài). */
 function stripCommonRoot(files: SkillFile[]): SkillFile[] {
   if (files.some((f) => f.path === 'SKILL.md')) return files
+  // Chỉ bỏ lớp bọc khi mọi tệp thật sự nằm dưới cùng một thư mục.
+  if (!files.every((f) => f.path.includes('/'))) return files
   const tops = new Set(files.map((f) => f.path.split('/')[0]))
   if (tops.size !== 1) return files
   const top = [...tops][0]!
   return files.map((f) => ({ ...f, path: f.path.slice(top.length + 1) })).filter((f) => f.path)
 }
 
+/** Đọc central directory để tìm entry symlink (Unix mode 0120000) mà fflate không lộ ra. */
+function zipHasSymlink(buf: Uint8Array): boolean {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
+  let eocd = -1
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 22 - 0xffff); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) {
+      eocd = i
+      break
+    }
+  }
+  if (eocd < 0) return false
+  const count = dv.getUint16(eocd + 10, true)
+  let p = dv.getUint32(eocd + 16, true)
+  for (let n = 0; n < count && p + 46 <= buf.byteLength; n++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break
+    const madeBy = dv.getUint16(p + 4, true) >> 8
+    const mode = dv.getUint32(p + 38, true) >>> 16
+    if (madeBy === 3 && (mode & 0xf000) === 0xa000) return true
+    p += 46 + dv.getUint16(p + 28, true) + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true)
+  }
+  return false
+}
+
 export function unzipSkill(buf: Uint8Array): SkillFile[] {
+  if (zipHasSymlink(buf)) throw new HttpError(400, 'Zip chứa symlink, không được phép')
   let entries: Record<string, Uint8Array>
+  let count = 0
+  let total = 0
   try {
-    entries = unzipSync(buf)
+    // filter chạy trước khi giải nén từng entry: chặn zip bomb theo số entry và tổng dung lượng khai báo.
+    entries = unzipSync(buf, {
+      filter(file) {
+        if (file.name.endsWith('/')) return false
+        if (++count > MAX_SKILL_FILES) throw new HttpError(413, `Quá nhiều tệp (> ${MAX_SKILL_FILES})`)
+        total += file.originalSize
+        if (total > MAX_SKILL_BYTES) throw new HttpError(413, 'Skill giải nén quá lớn (> 20 MB)')
+        return true
+      },
+    })
   } catch (e) {
+    if (e instanceof HttpError) throw e
     throw new HttpError(400, `Không giải nén được zip: ${(e as Error).message}`)
   }
   return Object.entries(entries)
@@ -156,6 +194,11 @@ export class SkillService {
     let files = input.filter((f) => !IGNORED.test(f.path)).map((f) => ({ ...f, path: safeRelPath(f.path) }))
     files = stripCommonRoot(files)
     if (files.length === 0) throw new HttpError(400, 'Không có tệp nào')
+    const seenPaths = new Set<string>()
+    for (const f of files) {
+      if (seenPaths.has(f.path)) throw new HttpError(400, `Tệp trùng đường dẫn: ${f.path}`)
+      seenPaths.add(f.path)
+    }
     if (files.length > MAX_SKILL_FILES) throw new HttpError(413, `Quá nhiều tệp (> ${MAX_SKILL_FILES})`)
     const total = files.reduce((a, f) => a + f.data.byteLength, 0)
     if (total > MAX_SKILL_BYTES) throw new HttpError(413, `Skill quá lớn (${(total / 1e6).toFixed(1)} MB > 20 MB)`)
@@ -167,16 +210,27 @@ export class SkillService {
     if (existsSync(target) && !opts.overwrite) throw new HttpError(409, `Skill "${name}" đã tồn tại`, { name })
     mkdirSync(this.skillsDir, { recursive: true })
     const staging = join(this.skillsDir, `.upload-${randomUUID()}`)
+    const backup = join(this.skillsDir, `.backup-${randomUUID()}`)
+    let backedUp = false
     try {
       for (const f of files) {
         const p = join(staging, f.path)
         mkdirSync(dirname(p), { recursive: true })
         writeFileSync(p, f.data)
       }
-      if (existsSync(target)) rmSync(target, { recursive: true, force: true })
+      // Giữ bản cũ ở thư mục backup đến khi bản mới đã vào chỗ; lỗi thì khôi phục.
+      if (existsSync(target)) {
+        renameSync(target, backup)
+        backedUp = true
+      }
       renameSync(staging, target)
+    } catch (e) {
+      if (backedUp && !existsSync(target)) renameSync(backup, target)
+      backedUp = false
+      throw e
     } finally {
       rmSync(staging, { recursive: true, force: true })
+      if (backedUp) rmSync(backup, { recursive: true, force: true })
     }
     return this.summary(name)
   }

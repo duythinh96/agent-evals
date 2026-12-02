@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, ApiError } from '../api.ts'
 import { JobPanel, useLatestJob } from '../components/JobPanel.tsx'
+import { RATE_LIMIT_HINT, RATE_LIMIT_LEVELS } from '../categories.ts'
 import { useApi } from '../hooks/useApi.ts'
 import type { PiConfigView, RunnerConfig } from '../types.ts'
 
@@ -193,6 +194,19 @@ export function SettingsPage() {
             </div>
             <div className="row">
               <label>Song song<input type="number" min={1} max={8} value={runner.concurrency} onChange={(e) => set('concurrency', Number(e.target.value))} /></label>
+              <label>Thinking của Pi
+                <select value={runner.thinking ?? ''} onChange={(e) => set('thinking', (e.target.value || undefined) as RunnerConfig['thinking'])}>
+                  <option value="">Mặc định của model</option>
+                  <option value="off">off (ít token, ít request hơn)</option>
+                  {(['minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const).map((l) => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </label>
+              <label>Giới hạn tốc độ (nghỉ sau mỗi test)
+                <select value={runner.rateLimitSec} onChange={(e) => set('rateLimitSec', Number(e.target.value) as 10 | 20 | 30 | 60)}>
+                  {RATE_LIMIT_LEVELS.map((n) => <option key={n} value={n}>{n} giây · {RATE_LIMIT_HINT[n]}</option>)}
+                </select>
+              </label>
+              <label>Thử lại khi 429/502/503<input type="number" min={0} max={20} value={runner.transientRetries} onChange={(e) => set('transientRetries', Number(e.target.value))} /></label>
               <label>Timeout (giây)<input type="number" value={runner.timeoutSec} onChange={(e) => set('timeoutSec', Number(e.target.value))} /></label>
               <label>Memory<input value={runner.memory} onChange={(e) => set('memory', e.target.value)} /></label>
               <label>CPUs<input value={runner.cpus} onChange={(e) => set('cpus', e.target.value)} /></label>

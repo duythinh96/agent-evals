@@ -56,8 +56,8 @@ export async function cleanup(docker: Docker, o: JanitorOptions): Promise<Janito
   if (o.removeImagesExcept) {
     for (const tag of await docker.listImages(IMAGE_REPO).catch(() => [])) {
       if (tag !== o.removeImagesExcept) {
-        await docker.removeImage(tag)
-        report.images++
+        // Image đang được dùng bị Docker từ chối: bỏ qua, không đếm, xử lý tiếp tag còn lại.
+        if (await docker.removeImage(tag).catch(() => false)) report.images++
       }
     }
   }

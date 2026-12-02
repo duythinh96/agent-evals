@@ -12,7 +12,7 @@ export interface JobContext {
   dir: string
   signal: AbortSignal
   log(line: string): void
-  progress(done: number, total: number, message: string): void
+  progress(done: number, total: number, message: string, wait?: { until: string; reason: string }): void
 }
 
 export type JobFn = (ctx: JobContext) => Promise<unknown>
@@ -34,6 +34,8 @@ interface Entry {
   job: Job
   fn: JobFn
   controller: AbortController
+  /** Gọi khi job kết thúc mà `fn` chưa từng chạy (hủy lúc đang chờ). */
+  onSkipped: ((status: Job['status'], error: string) => void) | undefined
   flushTimer: NodeJS.Timeout | null
 }
 
@@ -72,9 +74,9 @@ export class JobManager extends EventEmitter {
     return join(this.jobsDir, id, 'output.log')
   }
 
-  start(kind: JobKind, title: string, fn: JobFn): Job {
+  start(kind: JobKind, title: string, fn: JobFn, onSkipped?: Entry['onSkipped']): Job {
     const job: Job = { id: randomUUID(), kind, title, status: 'queued', progress: null, logTail: [], createdAt: new Date().toISOString() }
-    const entry: Entry = { job, fn, controller: new AbortController(), flushTimer: null }
+    const entry: Entry = { job, fn, controller: new AbortController(), onSkipped, flushTimer: null }
     mkdirSync(join(this.jobsDir, job.id), { recursive: true })
     writeFileSync(this.logFile(job.id), '')
     this.store.save(job)
@@ -88,7 +90,13 @@ export class JobManager extends EventEmitter {
     const queued = this.queue.findIndex((e) => e.job.id === id)
     if (queued >= 0) {
       const [e] = this.queue.splice(queued, 1)
-      this.finish(e!, 'cancelled', undefined, 'Đã hủy trước khi chạy')
+      const reason = 'Đã hủy trước khi chạy'
+      try {
+        e!.onSkipped?.('cancelled', reason)
+      } catch {
+        // Lỗi đồng bộ trạng thái phụ không được chặn việc kết thúc job.
+      }
+      this.finish(e!, 'cancelled', undefined, reason)
       return true
     }
     const e = this.active.get(id)
@@ -149,8 +157,8 @@ export class JobManager extends EventEmitter {
         e.job = { ...e.job, logTail: [...e.job.logTail, line].slice(-TAIL) }
         this.touch(e)
       },
-      progress: (done, total, message) => {
-        e.job = { ...e.job, progress: { done, total, message } }
+      progress: (done, total, message, wait) => {
+        e.job = { ...e.job, progress: { done, total, message, ...(wait ? { wait } : {}) } }
         this.touch(e)
       },
     }

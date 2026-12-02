@@ -1,10 +1,13 @@
+import { useEffect, useState } from 'react'
 import { Link, Route, Routes, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
 import { statusBadge } from '../components/JobPanel.tsx'
-import { ProcessCell, RunProgress, SuccessCell, TrialStatus, TriggerCell, notApplicable, type RunDetail } from '../components/RunProgress.tsx'
+import { ProcessCell, RunProgress, RunScoreBadge, SuccessCell, TrialStatus, TriggerCell, notApplicable, type RunDetail } from '../components/RunProgress.tsx'
+import { ResultGrid } from '../components/ResultGrid.tsx'
+import { RunCompare } from '../components/RunCompare.tsx'
 import { BreakdownTable, ScoreBoard, TrendChart, categoryLabel, type TrendPoint } from '../components/Scores.tsx'
 import { CATEGORY_LABEL, EXPECT_LABEL } from '../categories.ts'
-import { gradeClass, pct, secs, tokens, usd, when } from '../format.ts'
+import { pct, secs, tokens, usd, when } from '../format.ts'
 import { useApi } from '../hooks/useApi.ts'
 import type { BreakdownRow, RunReport, RunTotals, Scores, TrialResult } from '../types.ts'
 
@@ -26,6 +29,7 @@ interface SkillReport {
     totals: RunTotals
   }
   runs: RunReport[]
+  runsTotal: number
 }
 
 function Totals({ t }: { t: RunTotals | null }) {
@@ -62,7 +66,7 @@ function ReportList() {
               {data.map((r) => (
                 <tr key={r.skill} className="clickable" onClick={() => navigate(`/reports/${r.skill}`)}>
                   <td><Link to={`/reports/${r.skill}`}>{r.skill}</Link>{!r.uploaded && <span className="badge warn"> đã xóa</span>}</td>
-                  <td>{r.latest?.scores?.overall != null ? <span className={`badge ${gradeClass(r.latest.scores.grade)}`}>{r.latest.scores.overall} · {r.latest.scores.grade}</span> : '—'}</td>
+                  <td>{r.latest ? <RunScoreBadge run={{ status: 'succeeded', scores: r.latest.scores, totals: r.latest.totals }} /> : '—'}</td>
                   <td>{pct(r.latest?.scores?.successRate)}</td>
                   <td>{pct(r.latest?.scores?.triggerRate)}</td>
                   <td>{pct(r.latest?.scores?.falsePositiveRate)}</td>
@@ -85,7 +89,7 @@ function SkillReportPage() {
   const { data, error } = useApi<SkillReport>(`/api/reports/${skill}`)
   if (error) return <div className="error">{error}</div>
   if (!data) return <span className="spinner" />
-  const { summary, runs } = data
+  const { summary, runs, runsTotal } = data
   return (
     <section>
       <div className="row">
@@ -113,7 +117,11 @@ function SkillReportPage() {
         </div>
       )}
       <div className="panel">
-        <h2 style={{ marginTop: 0 }}>Các run</h2>
+        <h2 style={{ marginTop: 0 }}>So sánh hai run</h2>
+        <RunCompare skill={skill} runs={runs} />
+      </div>
+      <div className="panel">
+        <h2 style={{ marginTop: 0 }}>Các run{runsTotal > runs.length && <span className="muted"> (hiển thị {runs.length}/{runsTotal} gần nhất; tổng hợp ở trên tính trên toàn bộ)</span>}</h2>
         <table>
           <thead>
             <tr><th>Thời gian</th><th>Trạng thái</th><th>Điểm</th><th>Success</th><th>Trigger</th><th>Case</th><th>Trial</th><th>Model</th><th>Skill hash</th><th>Chi phí</th></tr>
@@ -123,7 +131,7 @@ function SkillReportPage() {
               <tr key={r.id} className="clickable" onClick={() => navigate(`/reports/${skill}/runs/${r.id}`)}>
                 <td>{when(r.createdAt)}</td>
                 <td>{statusBadge(r.status)}</td>
-                <td>{r.scores?.overall != null ? <span className={`badge ${gradeClass(r.scores.grade)}`}>{r.scores.overall} · {r.scores.grade}</span> : '—'}</td>
+                <td><RunScoreBadge run={r} /></td>
                 <td>{pct(r.scores?.successRate)}</td>
                 <td>{pct(r.scores?.triggerRate)}</td>
                 <td>{r.config.suites.length}</td>
@@ -143,15 +151,31 @@ function SkillReportPage() {
 function RunReportPage() {
   const { skill = '', runId = '' } = useParams()
   const navigate = useNavigate()
-  const { data, error } = useApi<RunDetail>(`/api/runs/${runId}`)
+  const [live, setLive] = useState(false)
+  const [rerunError, setRerunError] = useState<string | null>(null)
+  // Tự làm mới khi run đang chạy (kể cả sau khi bấm chạy lại trial lỗi) để trang tự chuyển về report khi xong.
+  const { data, error, reload } = useApi<RunDetail>(`/api/runs/${runId}`, live ? 2500 : undefined)
+  const active = data?.run.status === 'running' || data?.run.status === 'queued'
+  useEffect(() => setLive(active), [active])
+  // API run/trial dùng route chung `/api/runs/…`; URL giao diện theo skill nên phải khớp skill của run.
+  const owner = data?.run.skill
+  useEffect(() => {
+    if (owner && owner !== skill) navigate(`/reports/${owner}/runs/${runId}`, { replace: true })
+  }, [owner, skill, runId, navigate])
   if (error) return <div className="error">{error}</div>
-  if (!data) return <span className="spinner" />
-  const { run, trials, promptSets } = data
+  if (!data || owner !== skill) return <span className="spinner" />
+  const { run, trials, promptSets, matrix = {} } = data
   if (run.status === 'running' || run.status === 'queued') return <RunProgress runId={runId} />
+  const errorTrials = trials.filter((t) => t.status === 'error').length
+  const rerun = () => {
+    setRerunError(null)
+    api(`/api/runs/${runId}/rerun-errors`, { method: 'POST' }).then(() => reload(), (e: Error) => setRerunError(e.message))
+  }
   return (
     <section>
       <div className="row">
         <h1 className="grow"><Link to="/reports">Reports</Link> / <Link to={`/reports/${skill}`}>{skill}</Link> / run</h1>
+        {errorTrials > 0 && <button onClick={rerun} title="Chạy lại riêng các trial lỗi hạ tầng, giữ nguyên bộ prompt và giới hạn tốc độ">Chạy lại {errorTrials} trial lỗi</button>}
         <a href={`/api/reports/runs/${runId}/trials.csv`}>CSV</a>
         <a href={`/api/runs/${runId}`} download={`run-${runId}.json`}>JSON</a>
         <button className="danger" onClick={() => confirm('Xóa run này khỏi report?') && void api(`/api/runs/${runId}`, { method: 'DELETE' }).then(() => navigate(`/reports/${skill}`))}>Xóa</button>
@@ -160,13 +184,14 @@ function RunReportPage() {
         <div className="row">
           {statusBadge(run.status)}
           <span>{when(run.createdAt)}</span>
-          <span className="muted">Pi {run.env?.piVersion ?? '?'} · {run.env?.model ?? '?'} · image <code>{run.env?.imageTag ?? '?'}</code> · skill <code>{run.env?.skillHash ?? '?'}</code> · bước process: {run.env?.stepsSource ?? 'không có'}</span>
+          <span className="muted">Pi {run.env?.piVersion ?? '?'} · {run.env?.model ?? '?'} · image <code>{run.env?.imageTag ?? '?'}</code> · skill <code>{run.env?.skillHash ?? '?'}</code> · pi-ext <code>{run.env?.piExtCommit?.slice(0, 10) ?? '?'}</code> · bước process: {run.env?.stepsSource ?? 'không có'}</span>
         </div>
         <div className="muted">
           Sinh prompt: {run.config.generator} · lặp {run.config.repeats} · song song {run.config.concurrency ?? '?'} · loại:{' '}
           {Object.entries(run.config.categories).filter(([, n]) => n).map(([c, n]) => `${categoryLabel(c)}×${n}`).join(', ')}
         </div>
         {run.error && <div className="error">{run.error}</div>}
+        {rerunError && <div className="error">{rerunError}</div>}
         <ScoreBoard scores={run.scores} />
         <Totals t={run.totals} />
       </div>
@@ -177,28 +202,8 @@ function RunReportPage() {
         <BreakdownTable rows={run.bySuite} label={(k) => k} keyLabel="Case" />
       </div>
       <div className="panel">
-        <h2 style={{ marginTop: 0 }}>Trial</h2>
-        <table>
-          <thead>
-            <tr><th>Case</th><th>Loại</th><th>Prompt</th><th>Trạng thái</th><th>Trigger (kỳ vọng)</th><th>Success</th><th>Process</th><th>Tool</th><th>Thời gian</th><th>Chi phí</th></tr>
-          </thead>
-          <tbody>
-            {trials.map((t) => (
-              <tr key={t.trialId} className="clickable" onClick={() => navigate(`/reports/${skill}/runs/${runId}/trials/${encodeURIComponent(t.trialId)}`)}>
-                <td>{t.suite}{t.repeat > 0 && <span className="muted"> #{t.repeat + 1}</span>}</td>
-                <td>{CATEGORY_LABEL[t.category]}</td>
-                <td title={t.prompt}>{t.prompt.length > 60 ? `${t.prompt.slice(0, 60)}…` : t.prompt}</td>
-                <td><TrialStatus t={t} /></td>
-                <td><TriggerCell t={t} /> <span className="muted">{EXPECT_LABEL[t.expectTrigger]}</span></td>
-                <td><SuccessCell t={t} /></td>
-                <td><ProcessCell t={t} /></td>
-                <td>{t.toolCalls}</td>
-                <td>{secs(t.durationMs)}</td>
-                <td>{usd(t.usage.costUsd)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <h2 style={{ marginTop: 0 }}>Kết quả: case × loại prompt</h2>
+        <ResultGrid skill={skill} trials={trials} matrix={matrix} />
       </div>
       <div className="panel">
         <h2 style={{ marginTop: 0 }}>Bộ prompt đã sinh</h2>
@@ -222,9 +227,13 @@ function RunReportPage() {
 
 function TrialReportPage() {
   const { skill = '', runId = '', trialId = '' } = useParams()
-  const { data: t, error } = useApi<TrialResult>(`/api/runs/${runId}/trials/${encodeURIComponent(trialId)}`)
+  const navigate = useNavigate()
+  const { data: t, error } = useApi<TrialResult & { skill: string | null }>(`/api/runs/${runId}/trials/${encodeURIComponent(trialId)}`)
+  useEffect(() => {
+    if (t?.skill && t.skill !== skill) navigate(`/reports/${t.skill}/runs/${runId}/trials/${encodeURIComponent(trialId)}`, { replace: true })
+  }, [t, skill, runId, trialId, navigate])
   if (error) return <div className="error">{error}</div>
-  if (!t) return <span className="spinner" />
+  if (!t || (t.skill && t.skill !== skill)) return <span className="spinner" />
   const log = (file: string) => `/api/runs/${runId}/trials/${encodeURIComponent(trialId)}/log?file=${file}`
   return (
     <section>

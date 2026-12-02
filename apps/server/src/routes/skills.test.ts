@@ -37,6 +37,7 @@ describe('skill routes', () => {
     expect(existsSync(join(ctx.paths.skillsDir, 'csv-summary', 'scripts', 'run.sh'))).toBe(true)
     const list = await (await app.request('/api/skills')).json()
     expect(list.map((s: { name: string }) => s.name)).toEqual(['csv-summary'])
+    expect(list[0]).toMatchObject({ description: 'Summarize a CSV file into summary.md with row count and stats.' })
     const detail = await (await app.request('/api/skills/csv-summary')).json()
     expect(detail.fileList.map((f: { path: string }) => f.path)).toEqual(['SKILL.md', 'scripts/run.sh'])
     expect(await (await app.request('/api/skills/csv-summary/file?path=scripts/run.sh')).text()).toBe('echo hi')
@@ -70,6 +71,27 @@ describe('skill routes', () => {
     const r3 = await app.request('/api/skills', { method: 'POST', body: fd })
     expect(r3.status).toBe(400)
     expect((await r3.json()).error).toMatch(/Đường dẫn không hợp lệ/)
+  })
+
+  it('rejects a zip without SKILL.md with a clear error', async () => {
+    const app = createApp(createTestContext())
+    const fd = new FormData()
+    fd.append('zip', new File([zipSync({ 'README.md': strToU8('Example') })], 'skill.zip'))
+
+    const res = await app.request('/api/skills', { method: 'POST', body: fd })
+    expect(res.status).toBe(400)
+    expect((await res.json()).error).toMatch(/Không thấy SKILL\.md/)
+  })
+
+  it('rejects a folder upload that declares two root manifests', async () => {
+    const app = createApp(createTestContext())
+    const fd = form({ 'SKILL.md': SKILL })
+    fd.append('files', new File([SKILL], 'SKILL.md'))
+    fd.set('paths', JSON.stringify(['csv-summary/SKILL.md', 'csv-summary/SKILL.md']))
+
+    const res = await app.request('/api/skills', { method: 'POST', body: fd })
+    expect(res.status).toBe(400)
+    expect(await (await app.request('/api/skills')).json()).toEqual([])
   })
 
   it('warns when model invocation is disabled and deletes skills', async () => {

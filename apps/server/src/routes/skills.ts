@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { agentCli } from '@agent-evals/contracts'
 import type { AppContext } from '../context.ts'
 import { HttpError, parseOr400 } from '../http.ts'
-import { SkillService, hashDir, unzipSkill, type SkillFile } from '../services/skills.ts'
+import { MAX_SKILL_BYTES, SkillService, hashDir, unzipSkill, type SkillFile } from '../services/skills.ts'
+import { lintSkill } from '../services/skillLint.ts'
 import { StepsStore, extractStepsWithAgent, parseSkillSteps, saveManualSteps } from '../services/steps.ts'
 
 export function skillRoutes(ctx: AppContext): Hono {
@@ -46,6 +47,14 @@ export function skillRoutes(ctx: AppContext): Hono {
     return c.json(job, 202)
   })
 
+  /** Kiểm tra tĩnh chất lượng SKILL.md bằng agent-skill-evals (không gọi agent, không tốn token). */
+  const lint = async (name: string) => {
+    if (!skills.exists(name)) throw new HttpError(404, `Không có skill ${name}`)
+    return lintSkill(skills.dir(name))
+  }
+  r.get('/:name/lint', async (c) => c.json(await lint(c.req.param('name'))))
+  r.post('/:name/lint', async (c) => c.json(await lint(c.req.param('name'))))
+
   r.get('/', (c) => c.json(skills.list()))
   r.get('/:name', (c) => c.json(skills.detail(c.req.param('name'))))
   r.get('/:name/file', (c) => c.text(skills.readFile(c.req.param('name'), c.req.query('path') ?? '')))
@@ -59,6 +68,9 @@ export function skillRoutes(ctx: AppContext): Hono {
    * cùng thứ tự với `files`, lấy từ webkitRelativePath). `?overwrite=1` để ghi đè skill trùng tên.
    */
   r.post('/', async (c) => {
+    // Chặn theo Content-Length trước khi parse multipart (dư 1 MB cho phần biên/tên tệp).
+    const declared = Number(c.req.header('content-length') ?? 0)
+    if (declared > MAX_SKILL_BYTES + 1024 * 1024) throw new HttpError(413, 'Skill quá lớn (> 20 MB)')
     const body = await c.req.parseBody({ all: true })
     const overwrite = c.req.query('overwrite') === '1'
     let files: SkillFile[]

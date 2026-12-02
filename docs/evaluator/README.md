@@ -22,6 +22,7 @@ Code: `packages/evaluator/`. Hàm thuần, không I/O. Công thức chi tiết: 
 - Stream tách theo LF như chuẩn Pi (không dùng `readline`); dòng hỏng bị bỏ qua và ghi cảnh báo.
 - Đường dẫn `SKILL.md` lấy từ `sections.skills` của system message trong log (Pi ≥ 1.6), dự phòng bằng hậu tố `/<skill>/SKILL.md`.
 - `stopReason: "error"` của message assistant cuối → trial `error` (lỗi provider), bị loại khỏi trigger/process nhưng tính là không đạt success.
+- Trigger qua `bash` chỉ tính khi lệnh đọc nhận đúng đường dẫn `SKILL.md`; timeout bị loại khỏi mẫu trigger như lỗi hạ tầng.
 - Usage cộng dồn từ `message_end` của từng message assistant (Pi báo usage theo từng response).
 
 ## Giới hạn đã biết
@@ -32,7 +33,7 @@ Code: `packages/evaluator/`. Hàm thuần, không I/O. Công thức chi tiết: 
 ## Kiểm thử
 
 ```sh
-npx vitest run packages/evaluator
+npm test -w packages/evaluator
 ```
 
 `src/fixtures.ts` dựng JSONL giả theo đúng cấu trúc log thật của Pi 1.6.1; không commit log thật vì chứa đường dẫn và danh sách skill trên máy.

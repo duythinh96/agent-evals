@@ -14,6 +14,24 @@ export interface SkillSummary {
   updatedAt: string
 }
 
+type FsEntry = FileSystemEntry
+
+/** Đọc đệ quy cây thư mục thả vào; trả về tệp kèm đường dẫn tương đối. */
+async function readEntry(entry: FsEntry, prefix: string): Promise<{ file: File; path: string }[]> {
+  if (entry.isFile) {
+    const file = await new Promise<File>((res, rej) => (entry as FileSystemFileEntry).file(res, rej))
+    return [{ file, path: `${prefix}${entry.name}` }]
+  }
+  const reader = (entry as FileSystemDirectoryEntry).createReader()
+  const out: { file: File; path: string }[] = []
+  for (;;) {
+    const batch = await new Promise<FsEntry[]>((res, rej) => reader.readEntries(res, rej))
+    if (batch.length === 0) break
+    for (const child of batch) out.push(...(await readEntry(child, `${prefix}${entry.name}/`)))
+  }
+  return out
+}
+
 async function upload(fd: FormData, overwrite: boolean): Promise<SkillSummary> {
   const res = await fetch(`/api/skills${overwrite ? '?overwrite=1' : ''}`, { method: 'POST', body: fd })
   const data = await res.json()
@@ -46,6 +64,22 @@ function UploadPanel({ onDone }: { onDone: (s: SkillSummary) => void }) {
     }
   }
 
+  async function fromDrop(dt: DataTransfer) {
+    const entries = [...dt.items].map((i) => i.webkitGetAsEntry())
+    if (entries.some((e) => e?.isDirectory)) {
+      try {
+        const found = (await Promise.all(entries.filter((e): e is FsEntry => !!e).map((e) => readEntry(e, '')))).flat()
+        const fd = new FormData()
+        for (const f of found) fd.append('files', f.file)
+        fd.append('paths', JSON.stringify(found.map((f) => f.path)))
+        return void send(fd)
+      } catch (e) {
+        return setError(`Không đọc được thư mục: ${(e as Error).message}`)
+      }
+    }
+    fromFiles(dt.files)
+  }
+
   function fromFiles(files: FileList | File[]) {
     const list = [...files]
     if (list.length === 1 && list[0]!.name.endsWith('.zip')) {
@@ -72,7 +106,7 @@ function UploadPanel({ onDone }: { onDone: (s: SkillSummary) => void }) {
       onDrop={(e) => {
         e.preventDefault()
         setDrag(false)
-        if (e.dataTransfer.files.length) fromFiles(e.dataTransfer.files)
+        if (e.dataTransfer.files.length) void fromDrop(e.dataTransfer)
       }}
     >
       <div className="row">
@@ -81,7 +115,7 @@ function UploadPanel({ onDone }: { onDone: (s: SkillSummary) => void }) {
         <button onClick={() => folderRef.current?.click()} disabled={busy}>Chọn thư mục</button>
         <button onClick={() => zipRef.current?.click()} disabled={busy}>Chọn .zip</button>
       </div>
-      <span className="muted">Thư mục chứa SKILL.md (front matter có name, description) hoặc tệp .zip. Kéo thả .zip vào đây cũng được. Skill lưu ở data/skills/&lt;name&gt;/.</span>
+      <span className="muted">Thư mục chứa SKILL.md (front matter có name, description) hoặc tệp .zip. Kéo thả thư mục hoặc .zip vào đây cũng được. Skill lưu ở data/skills/&lt;name&gt;/.</span>
       <input ref={folderRef} type="file" hidden multiple {...({ webkitdirectory: '' } as object)} onChange={(e) => e.target.files && fromFiles(e.target.files)} />
       <input ref={zipRef} type="file" hidden accept=".zip" onChange={(e) => e.target.files && fromFiles(e.target.files)} />
       {error && (
@@ -96,6 +130,11 @@ function UploadPanel({ onDone }: { onDone: (s: SkillSummary) => void }) {
 
 function SkillList() {
   const { data, error, reload } = useApi<SkillSummary[]>('/api/skills')
+  const suites = useApi<{ skill: string | null }[]>('/api/suites')
+  const runs = useApi<{ skill: string; status: string; createdAt: string }[]>('/api/runs?limit=200')
+  const cases = (name: string) => suites.data?.filter((x) => x.skill === name).length
+  // Danh sách run sắp theo createdAt giảm dần: run đầu tiên của skill là lần gần nhất.
+  const lastRun = (name: string) => runs.data?.find((r) => r.skill === name)
   const navigate = useNavigate()
   return (
     <section>
@@ -110,7 +149,7 @@ function SkillList() {
         ) : (
           <table>
             <thead>
-              <tr><th>Tên</th><th>Mô tả</th><th>Tệp</th><th>Cảnh báo</th></tr>
+              <tr><th>Tên</th><th>Mô tả</th><th>Tệp</th><th>Test case</th><th>Lần chạy gần nhất</th><th>Cảnh báo</th></tr>
             </thead>
             <tbody>
               {data.map((s) => (
@@ -118,6 +157,8 @@ function SkillList() {
                   <td><Link to={`/skills/${s.name}`}>{s.name}</Link></td>
                   <td>{s.description}</td>
                   <td>{s.files}</td>
+                  <td>{cases(s.name) ?? '…'}</td>
+                  <td>{!runs.data ? '…' : lastRun(s.name) ? `${new Date(lastRun(s.name)!.createdAt).toLocaleString()} · ${lastRun(s.name)!.status}` : <span className="muted">Chưa chạy</span>}</td>
                   <td>{s.warnings.map((w) => <div key={w} className="badge warn">{w}</div>)}</td>
                 </tr>
               ))}

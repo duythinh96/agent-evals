@@ -42,9 +42,14 @@ export interface TrialRun {
 
 const CHECK_TIMEOUT_MS = 120_000
 
+/** Cờ `--thinking` từ cấu hình; bỏ qua nếu `piArgs` đã tự đặt cờ này. */
+export function piThinkingArgs(cfg: RunnerConfig): string[] {
+  return cfg.thinking && !cfg.piArgs.includes('--thinking') ? ['--thinking', cfg.thinking] : []
+}
+
 /** Lệnh `pi` cho một trial. Prompt đi sau `--` nên không bị hiểu thành cờ. */
 export function piCommand(cfg: RunnerConfig, prompt: string): string[] {
-  return ['pi', '-p', '--mode', 'json', '--no-session', ...(cfg.model ? ['--model', cfg.model] : []), ...cfg.piArgs, '--', prompt]
+  return ['pi', '-p', '--mode', 'json', '--no-session', ...(cfg.model ? ['--model', cfg.model] : []), ...piThinkingArgs(cfg), ...cfg.piArgs, '--', prompt]
 }
 
 function safeJoin(base: string, rel: string): string {
@@ -93,11 +98,37 @@ function stageWorkspace(spec: TrialSpec, dest: string): void {
  * stream stdout ra events.jsonl, chạy check, copy workspace ra để xem lại, luôn xóa container.
  */
 export async function runTrial(docker: Docker, spec: TrialSpec): Promise<TrialRun> {
+  const state: { id: string | null } = { id: null }
+  const stage = join(spec.outDir, 'stage')
+  let result: TrialRun
+  try {
+    result = await runTrialInner(docker, spec, state, stage)
+  } finally {
+    // Xóa staging độc lập với kết quả Docker để không bỏ sót khi `docker rm` ném lỗi.
+    rmSync(stage, { recursive: true, force: true })
+  }
+  if (state.id) {
+    let removed = false
+    let rmError = ''
+    try {
+      removed = await docker.rm(state.id)
+    } catch (e) {
+      rmError = (e as Error).message
+    }
+    if (!removed) {
+      const note = `Không xóa được container ${state.id}${rmError ? `: ${rmError}` : ''}`
+      // Container còn tồn tại: không báo ok, janitor sẽ dọn sau.
+      result = { ...result, status: result.status === 'ok' ? 'error' : result.status, error: result.error ? `${result.error}; ${note}` : note }
+    }
+  }
+  return result
+}
+
+async function runTrialInner(docker: Docker, spec: TrialSpec, state: { id: string | null }, stage: string): Promise<TrialRun> {
   const log = spec.onLog ?? (() => {})
   mkdirSync(spec.outDir, { recursive: true })
   const eventsPath = join(spec.outDir, 'events.jsonl')
   const stderrPath = join(spec.outDir, 'stderr.log')
-  const stage = join(spec.outDir, 'stage')
   const env = readEnvJson(spec.piConfigDir)
   let id: string | null = null
   const started = Date.now()
@@ -109,7 +140,7 @@ export async function runTrial(docker: Docker, spec: TrialSpec): Promise<TrialRu
     const ws = join(stage, 'workspace')
     stageWorkspace(spec, ws)
 
-    id = await docker.create({
+    id = state.id = await docker.create({
       image: spec.image,
       labels: { [LABEL_RUN]: spec.runId, [LABEL_TRIAL]: spec.trialId, [LABEL_CREATED]: String(Date.now()) },
       memory: spec.cfg.memory,
@@ -154,8 +185,5 @@ export async function runTrial(docker: Docker, spec: TrialSpec): Promise<TrialRu
     return { ...base, checks, status: 'ok', exitCode: 0, wallMs }
   } catch (e) {
     return { ...base, status: 'error', error: `Lỗi hạ tầng: ${(e as Error).message}`, exitCode: null, wallMs: Date.now() - started }
-  } finally {
-    if (id) await docker.rm(id)
-    rmSync(stage, { recursive: true, force: true })
   }
 }

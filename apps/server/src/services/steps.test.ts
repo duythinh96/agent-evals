@@ -86,3 +86,22 @@ describe('normalizeRegexes', () => {
     expect(new RegExp(r.steps[0]!.match.argMatches).test('{"command":"sh validate.sh"}')).toBe(true)
   })
 })
+
+it('extracts Step N headings with commands in fenced code blocks', () => {
+  const markdown = [
+    '## Step 1',
+    'Run the validation command.',
+    '```sh',
+    'sh scripts/validate.sh',
+    '```',
+    '## Step 2',
+    'Run the summary command.',
+    '```sh',
+    'node scripts/summarize.mjs',
+    '```',
+  ].join('\n')
+  expect(parseSteps(markdown)?.steps.map((step) => step.match)).toEqual([
+    { tool: 'bash', argMatches: 'validate\\.sh' },
+    { tool: 'bash', argMatches: 'summarize\\.mjs' },
+  ])
+})

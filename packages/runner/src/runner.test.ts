@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { runnerConfig } from '@agent-evals/contracts'
@@ -7,6 +7,7 @@ import { defaultRunnerConfig } from './defaults.ts'
 import { imageTag, renderDockerfile } from './image.ts'
 import { rewriteLocalhostUrls, stageAgentDir } from './agentDir.ts'
 import { Docker } from './docker.ts'
+import { verifyConfig } from './verify.ts'
 import { runProcess } from './proc.ts'
 import type { ProcResult } from './proc.ts'
 
@@ -92,5 +93,48 @@ describe('runProcess', () => {
     expect(r.stderr.trim()).toBe('e')
     const t = await runProcess(process.execPath, ['-e', 'setTimeout(()=>{}, 10000)'], { timeoutMs: 100 })
     expect(t.timedOut).toBe(true)
+  })
+})
+
+describe('verify config', () => {
+  const cfg = defaultRunnerConfig()
+
+  it('fails when pi list succeeds without pi-ext', async () => {
+    const docker = new Docker(async (args) => {
+      if (args[0] === 'run') return ok('1.6.1\n@@@\n{"packages":[]}')
+      if (args[0] === 'create') return ok('verify-container')
+      if (args.at(-1) === 'list') return ok('No packages installed')
+      return ok('1.6.1')
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'verify-test-'))
+    try {
+      const result = await verifyConfig(docker, { ...cfg, installCommands: ['echo missing-package'] }, { piConfigDir: dir })
+      expect(result.steps.find((step) => step.command === 'pi list')).toMatchObject({ ok: false })
+      expect(result.ok).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('lists the configured model without sending a prompt', async () => {
+    const calls: string[][] = []
+    const docker = new Docker(async (args) => {
+      calls.push(args)
+      if (args[0] === 'run') return ok('1.6.1\n@@@\n{"packages":["git:github.com/tomsej/pi-ext"]}')
+      if (args[0] === 'create') return ok('verify-container')
+      if (args.at(-1) === 'list') return ok('git:github.com/tomsej/pi-ext')
+      if (args.includes('--list-models')) return ok('test-provider test-model')
+      return ok('1.6.1')
+    })
+    const dir = mkdtempSync(join(tmpdir(), 'verify-test-'))
+    try {
+      writeFileSync(join(dir, 'settings.json'), JSON.stringify({ defaultModel: 'test-model' }))
+      await verifyConfig(docker, cfg, { piConfigDir: dir })
+      const piCalls = calls.filter((args) => args[0] === 'exec')
+      expect(piCalls.some((args) => args.slice(-3).join(' ') === 'pi --list-models test-model')).toBe(true)
+      expect(piCalls.some((args) => args.includes('-p'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
