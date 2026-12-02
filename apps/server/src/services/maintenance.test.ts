@@ -22,4 +22,22 @@ describe('maintenance', () => {
     expect(removed).toEqual(['x'])
     expect(store.get('oldrun')).not.toBeNull()
   })
+
+  it('keeps a live run container but removes it once it is older than the max age', async () => {
+    const removed: string[] = []
+    const now = Date.now()
+    const ctx = createTestContext({
+      dockerExec: async (args) => {
+        if (args[0] === 'rm') removed.push(args.at(-1)!)
+        const stdout = args[0] === 'ps'
+          ? `fresh\trunning\tagent-evals.run=live,agent-evals.created=${now}\nstale\trunning\tagent-evals.run=live,agent-evals.created=${now - 3 * 3600_000}\n`
+          : ''
+        return { code: 0, signal: null, stdout, stderr: '', timedOut: false, aborted: false }
+      },
+    })
+    ctx.activeRuns.add('live')
+    await createApp(ctx).request('/api/maintenance/cleanup', { method: 'POST' })
+    // containerMaxAgeMin mặc định 120: bản 3 giờ tuổi bị xóa dù run còn hoạt động, bản mới thì giữ.
+    expect(removed).toEqual(['stale'])
+  })
 })

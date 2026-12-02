@@ -146,6 +146,18 @@ describe('pacing and rate limit', () => {
     expect((await startOne(app, { thinking: 'ultra' })).status).toBe(400)
   })
 
+  it('marks the run active while its trials run, so the janitor never touches its containers', async () => {
+    const activeDuring: boolean[] = []
+    let ctxRef: { activeRuns: Set<string> } | undefined
+    const { fn } = fakeRunTrial({ onStart: (spec) => activeDuring.push(!!ctxRef?.activeRuns.has(spec.runId)) })
+    const { ctx, app } = setup(fn)
+    ctxRef = ctx
+    const { job, runs } = await (await startOne(app)).json()
+    await ctx.jobs.wait(job.id)
+    expect(activeDuring).toEqual([true])
+    expect(ctx.activeRuns.has(runs[0].id)).toBe(false)
+  })
+
   it('does not retry a real failure', async () => {
     const { fn } = fakeRunTrial()
     let calls = 0

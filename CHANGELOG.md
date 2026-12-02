@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 — 2026-12-02
+
+Sửa feedback review của plan 00004–00012 và nâng cấp hiển thị, giới hạn tốc độ (plan 00014, 00015).
+
+- **Giới hạn tốc độ**: nghỉ 10/20/30/60 giây sau mỗi test (mặc định 10s), chọn ở Settings và trang Test, hiện đồng hồ đếm ngược khi chạy. Lỗi 429/502/503 không bị tính fail: chờ rồi chạy lại cùng trial (tối đa 5 lần); hết lượt thì ghi lỗi hạ tầng và loại khỏi điểm.
+- **Chấm điểm**: thống nhất công thức Success, nhận diện trigger chặt hơn (`/skill:<tên>` khớp nguyên token, bash phải đọc đúng `SKILL.md`), timeout không tính vào mẫu trigger, phạt mỗi lần lặp bước cấm, Wilson CI cho trigger. Trial lỗi hạ tầng không còn tính là trượt; run toàn lỗi hạ tầng hiện "không đủ dữ liệu", không còn hạng F.
+- **Run và report**: trial khóa theo `(run_id, id)` nên chạy lại cùng case không ghi đè; job hủy khi còn chờ kết thúc run đúng cách; report không cắt ở 500 run; xu hướng tách theo model và hash skill; dùng lại bộ prompt đã lưu.
+- **Hiển thị**: lưới case × loại prompt có lọc, ngăn chi tiết trial (prompt, lý do chấm, tool call, câu trả lời, log), so sánh hai run, nút chạy lại các trial lỗi.
+- **Upload skill**: chặn manifest trùng, zip chứa symlink và zip bomb, ghi đè giữ bản cũ để khôi phục, kéo thả cả thư mục; trang Skills có số case và lần chạy gần nhất.
+- **Sinh prompt**: giữ prompt hợp lệ khi lần gọi bổ sung lỗi quota; parser đọc heading `Step N` / `Bước N` kèm lệnh trong code fence.
+- **Runner và Settings**: verify báo lỗi khi thiếu pi-ext, kiểm tra model qua `pi --list-models`, che secret trong log, tùy chọn `thinking` (`--thinking`) cho Pi.
+- **Kiểm tra skill**: nút "Kiểm tra skill" chạy `agent-skill-evals check`.
+
+Không làm trong bản này: cờ `--keep` của runner và giữ thêm một tag image cũ; số lỗi lint trong bảng Skills; `pi-coding-agent-eval` trong image (không cài được vì `node-pty`); tích hợp skill-harness (plan 00013).
+
 ## 1.0.0 — 2026-11-26
 
 Bản đầu tiên của app kiểm thử skill cho Pi (plan 00002–00012).

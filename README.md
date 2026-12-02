@@ -19,7 +19,7 @@ App chạy local để kiểm thử **Agent Skill của Pi** (`pi` coding agent)
 ## Chạy
 
 ```sh
-npm install
+npm install        # .npmrc đặt legacy-peer-deps để không kéo promptfoo (peer của agent-skill-evals)
 npm run build && npm start      # http://127.0.0.1:4317
 # hoặc khi phát triển:
 npm run dev                     # UI http://localhost:5317, API :4317
@@ -32,8 +32,12 @@ Cấu hình qua biến môi trường: xem `.env.example`.
 1. **Settings**: "Nhập từ ~/.pi/agent" (hoặc nhập tay) → Lưu → **Build image** (Pi + pi-ext) → **Kiểm tra**.
 2. **Skills**: upload thư mục hoặc `.zip` có `SKILL.md`. Các bước process được tách tự động (parser), có thể trích lại bằng Claude/Codex hoặc sửa tay.
 3. **Test suites**: chọn skill, CLI, mô tả case → Submit. Job chạy nền và tạo `data/testsuites/<skill>-<case>/index.json` + `workspace/`.
-4. **Test**: chọn case, số prompt mỗi loại, số lần lặp → **TEST**.
-5. **Reports**: điểm theo skill (run gần nhất, gộp mọi run, xu hướng), từng run, từng trial.
+4. **Test**: chọn case, số prompt mỗi loại, số lần lặp, **giới hạn tốc độ** và mức thinking của Pi → **TEST**.
+5. **Reports**: điểm theo skill (run gần nhất, gộp mọi run, xu hướng), từng run (lưới case × loại prompt, ngăn chi tiết trial), so sánh hai run, chạy lại riêng các trial lỗi.
+
+**Giới hạn tốc độ**: sau mỗi test xong app nghỉ 10, 20, 30 hoặc 60 giây (mặc định 10s, đặt ở Settings, ghi đè được ở trang Test) rồi mới chạy test tiếp. Lỗi tạm thời 429, 502, 503 không bị tính là fail: app chờ đúng số giây đó rồi chạy lại cùng trial (tối đa 5 lần). Hết lượt thì trial ghi "lỗi hạ tầng" và bị loại khỏi điểm; run không còn trial chấm được hiện "không đủ dữ liệu". Chọn thinking `off` để dùng ít token nhất.
+
+**Kiểm tra skill**: trang chi tiết skill có nút "Kiểm tra skill" chạy `agent-skill-evals check` (lint tĩnh, không gọi model).
 
 Dữ liệu người dùng nằm ở `data/` (SQLite, cấu hình Pi, skill, test suite), log tạm ở `.tmp/`. Cả hai không được commit. Container và log quá hạn được janitor dọn tự động.
 
