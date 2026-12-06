@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+.tmp/
+.superpowers/
+.env*
+!.env.example
+test-results/
+*.log
+.DS_Store

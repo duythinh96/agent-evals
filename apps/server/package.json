@@ -1,0 +1,20 @@
+{
+  "name": "@agent-evals/server",
+  "version": "1.1.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=../../.env src/main.ts",
+    "start": "tsx --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@agent-evals/contracts": "*",
+    "@agent-evals/evaluator": "*",
+    "@agent-evals/runner": "*",
+    "@hono/node-server": "^2.1.11",
+    "agent-skill-evals": "^0.1.2",
+    "fflate": "^0.8.3",
+    "hono": "^4.13.22",
+    "zod": "^4.6.7"
+  }
+}

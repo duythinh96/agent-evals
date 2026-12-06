@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "skill": "csv-summary",
+  "case": "basic",
+  "title": "Tóm tắt một CSV hợp lệ",
+  "description": "Workspace có sales.csv 3 dòng; agent phải tạo summary.md đúng số liệu.",
+  "prompt": "Summarize sales.csv and save the result to summary.md",
+  "workspace": "workspace",
+  "promptGeneration": {
+    "intent": "Người dùng muốn tóm tắt tệp sales.csv thành summary.md",
+    "notes": "Tệp dữ liệu là sales.csv; kết quả mong đợi ở summary.md"
+  },
+  "expect": {
+    "success": [
+      { "type": "file_exists", "path": "summary.md" },
+      { "type": "command", "name": "summary has correct numbers", "run": "sh /eval/checks/verify.sh", "expectExit": 0 },
+      { "type": "output_matches", "pattern": "3", "optional": true }
+    ]
+  },
+  "budget": { "maxTokens": 60000, "maxDurationSec": 180, "maxToolCalls": 12 },
+  "limits": { "timeoutSec": 300 }
+}

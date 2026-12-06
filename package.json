@@ -1,0 +1,29 @@
+{
+  "name": "agent-evals",
+  "version": "1.1.1",
+  "private": true,
+  "type": "module",
+  "description": "Local app to evaluate Pi agent skills in Docker sandboxes.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,magenta \"npm run dev -w @agent-evals/server\" \"npm run dev -w @agent-evals/web\"",
+    "start": "npm run build -w @agent-evals/web && npm run start -w @agent-evals/server",
+    "build": "npm run build -w @agent-evals/web",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:live": "vitest run --config vitest.live.config.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "concurrently": "^10.0.7",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
