@@ -35,7 +35,7 @@ Secret trong `settings.json`/`models.json` (chuỗi có khóa chứa key, token,
 
 | Route | Việc |
 | --- | --- |
-| `GET /api/system` | Docker và phiên bản `pi`, `claude`, `codex` trên máy |
+| `GET /api/system` | Docker, phiên bản `pi`, `claude`, `codex` trên máy và `claudeEval` (Claude Code có lệnh `plugin eval` không) |
 | `GET/PUT /api/settings` | Đọc/ghi cấu hình Pi (`piConfigUpdate`) |
 | `POST /api/settings/import-host` | `{ includeAuth }` |
 | `POST /api/settings/build` | Job `image-build`, `{ noCache }` |
@@ -87,7 +87,7 @@ Mỗi lần TEST, mỗi case: gửi SKILL.md, prompt gốc, `promptGeneration`, 
 
 ## Run (`services/runOrchestrator.ts`, bảng `runs`, `trials`, `prompt_sets`)
 
-`POST /api/runs` body `{ suites[], categories: { loại: số }, repeats, generator: "claude"|"codex"|"seed", stepsExtractor?, model?, concurrency?, rateLimitSec? (10|20|30|60), thinking? (off|minimal|low|medium|high|xhigh|max, mặc định theo Settings), reusePromptsFrom? }` → một job `run` cho cả lô, mỗi skill một `runId` (chung `batchId`). Trả `{ job, runs }` ngay.
+`POST /api/runs` body `{ suites[], categories: { loại: số }, repeats, generator: "claude"|"codex"|"seed", stepsExtractor?, model?, concurrency?, rateLimitSec? (10|20|30|60), thinking? (off|minimal|low|medium|high|xhigh|max, mặc định theo Settings), reusePromptsFrom?, claudeEval? { enabled, runs (1–5), maxCostUsd, model? }, summaryCli? (claude|codex|off, mặc định claude) }` → một job `run` cho cả lô, mỗi skill một `runId` (chung `batchId`). Trả `{ job, runs }` ngay.
 
 Luồng mỗi run:
 
@@ -99,11 +99,41 @@ Luồng mỗi run:
 
 Trial khóa theo `(run_id, id)`: chạy lại cùng case không ghi đè run khác. `reusePromptsFrom` (runId) dùng lại bộ prompt đã lưu, không gọi CLI sinh prompt (prompt set `generator: "reuse"`). Job bị hủy khi còn chờ hoặc server khởi động lại giữa chừng đều đưa run về `cancelled`/`failed`. Pool worker đợi mọi trial đang chạy xong trước khi chốt điểm; khi run kết thúc, container còn sót của run bị xóa ngay (log/tệp tạm giữ theo retention). Sinh prompt chạy trong job `run` (không có job `prompt-gen` riêng). `env.piExtCommit` ghi commit pi-ext thực tế của image.
 
-Route khác: `GET /api/runs?skill=&limit=` hoặc `?active=1` (mọi run đang chờ/chạy), `GET /api/runs/:id` (run + prompt sets + trials + `matrix` case × loại prompt), `POST /api/runs/:id/cancel`, `DELETE /api/runs/:id`, `GET /api/runs/:id/trials/:trialId`, `GET /api/runs/:id/trials/:trialId/log?file=events|stderr|changes` (404 khi `.tmp` đã dọn).
+Run `succeeded` tự xếp một job `summary` cho từng skill (xem [Summary và Claude eval](#summary-và-claude-eval)); `claudeEval` bật mà máy thiếu `claude plugin eval` thì `POST /api/runs` trả 400.
+
+Route khác: `GET /api/runs?skill=&limit=` hoặc `?active=1` (mọi run đang chờ/chạy), `GET /api/runs/:id` (run + prompt sets + trials + `matrix` case × loại prompt), `POST /api/runs/:id/cancel`, `DELETE /api/runs/:id`, `GET /api/runs/:id/trials/:trialId`, `GET /api/runs/:id/trials/:trialId/log?file=events|stderr|changes` (404 khi `.tmp` đã dọn), `GET /api/runs/:id/records` (bảng record chung), `POST /api/runs/:id/claude-eval` (chạy Claude eval cho run đã xong rồi viết lại summary; body `{ claudeEval?, summaryCli? }`).
 
 ## Report
 
-`GET /api/reports` (mỗi skill: run gần nhất xong, số run, tổng chi phí), `GET /api/reports/:skill?limit=` (`aggregateSkill` trên toàn bộ lịch sử: điểm run gần nhất, điểm gộp mọi trial của các run đã xong, xu hướng; `runs` chỉ giới hạn danh sách hiển thị, kèm `runsTotal`). Run và trial dùng route chung `/api/runs/…`; UI `/reports/:skill/runs/:id` tự chuyển sang đúng skill của run, `GET /api/reports/runs/:id/trials.csv`.
+`GET /api/reports/:skill/summary?runId=` (summary mới nhất kèm run và record; `summary: null` khi chưa có), `POST /api/reports/:skill/summary` (`{ runId?, cli? }`, job `summary` viết lại summary, không chạy lại test hay Claude eval), `GET /api/reports` (mỗi skill: run gần nhất xong, số run, tổng chi phí), `GET /api/reports/:skill?limit=` (`aggregateSkill` trên toàn bộ lịch sử: điểm run gần nhất, điểm gộp mọi trial của các run đã xong, xu hướng; `runs` chỉ giới hạn danh sách hiển thị, kèm `runsTotal`). Run và trial dùng route chung `/api/runs/…`; UI `/reports/:skill/runs/:id` tự chuyển sang đúng skill của run, `GET /api/reports/runs/:id/trials.csv`.
+
+## Summary và Claude eval
+
+Sau mỗi run xong, job `summary` (`services/summaryGenerator.ts`, `finalizeRun`) chạy tuần tự: (1) chiếu trial Pi thành record chung, (2) tùy chọn Claude eval, (3) viết summary. Chạy riêng khỏi job `run` để không giữ chỗ của nó; `claude-eval` và `summary` mỗi loại tối đa 1 job vì mọi tiến trình `claude` dùng chung một rate limit. Chạy lại trial lỗi cũng xếp lại job này.
+
+### Bảng record chung (`eval_records`)
+
+Khóa `(run_id, source, case_id)`, cột `data` theo schema `evalRecord`. Nguồn `pi`: mỗi suite một dòng, `score` = tỉ lệ trial chấm được đạt Success; trial `error` (lỗi hạ tầng) không tính, suite toàn lỗi → `passed/score = null` (không đủ dữ liệu, không phải F). Nguồn `claude-eval`: điểm có skill, điểm không skill và chênh lệch. Ghi lại một nguồn thì thay toàn bộ dòng của nguồn đó trong run; xóa run xóa luôn record (cascade).
+
+### Claude eval (`services/claudeEval.ts`, `claudeEvalExport.ts`)
+
+Chạy `claude plugin eval` chỉ để **đánh giá**, mặc định tắt vì chạy model thật nên tốn tiền.
+
+- Skill được sao vào `.tmp/jobs/<id>/claude-eval/<skill>/`, nơi dựng `evals/<case>/{prompt.md,case.yaml,graders/}` từ các suite của run. Không bao giờ ghi vào `data/skills/`; hash skill gốc kiểm trước và sau, đổi thì job `failed` và bỏ kết quả. Tiến trình chạy với `cwd` là thư mục job nên mọi tệp phụ rơi vào `.tmp`.
+- Lệnh: `claude plugin eval <staging> --json … --output-dir … --report … --no-publish --runs N -j 1 --max-cost-usd X --threshold 0 --trust-plugin [--model]`. **Luôn `--no-publish`** (không đưa skill/prompt lên claude.ai); không bao giờ truyền `--scaffold`, `--allow-real-servers` hay `--allow-tools` (case chạy chỉ với Read, Glob, Grep, Skill). Chạm trần chi phí (exit 2) vẫn lấy kết quả một phần và ghi cảnh báo.
+- Chuyển suite: check `output_matches` và `judge` thành grader `llm` mô tả bằng lời (regex nằm trong câu, judge của CLI chấm), mỗi grader một tệp; check `optional` có trọng số 0.5. Check `command`/`file_*` bị bỏ kèm cảnh báo (chạy trong container Pi, không có tương đương read-only). Suite có tệp trong `workspace/` bị bỏ cả case vì cần `--scaffold`. Prompt có dòng `---` được thay để không đóng khối cấu hình sớm. Không còn case nào → job lỗi.
+- Kết quả đọc từ `--json` bằng schema lỏng (`claudeEvalResult`, chỉ khai báo trường dùng) nên đổi phiên bản CLI ít gây vỡ. Mẫu thật lưu ở `services/fixtures/claude-eval-result.json` (đã cắt bỏ log và đường dẫn).
+- Cổng ra CLI là `ctx.claudeEval` (`supported()`, `run()`); test thay bằng bản giả. `supported()` kiểm `claude plugin eval --help` có `--no-publish`.
+
+### Summary (`summaryBuilder.ts`, `summaryGenerator.ts`, `prompts/summary-guide.md`, bảng `skill_summaries`)
+
+- Dữ liệu gói thành `INPUT.json` trong `.tmp/jobs/<id>/summary/` cùng bản sao `skill/` (không dán số liệu vào prompt): điểm, phân rã theo loại prompt/case, xu hướng, record hai nguồn, tối đa 4 trial trượt mỗi case (prompt, check trượt, bước process thiếu, tool call, câu trả lời cuối rút gọn), bước process kỳ vọng, trạng thái từng nguồn. Trial lỗi hạ tầng không được coi là bằng chứng về skill.
+- Agent (Claude hoặc Codex) chạy chỉ đọc với `--json-schema` = `skillSummary`. Trả sai schema → hỏi lại một lần kèm lỗi; vẫn sai → bản ghi `failed` có lý do (không làm run `failed`).
+- `skillMdQuote` phải có thật trong `SKILL.md` (so sau khi gộp khoảng trắng); không khớp thì bỏ trích dẫn, hạ `confidence` xuống `low` và ghi vào `warnings`.
+- Run không có trial chấm được từ nguồn nào → `verdict: insufficient_data` mà không gọi agent.
+- Claude eval lỗi (thiếu `plugin eval`, hết ngân sách, skill đổi giữa chừng…) không chặn summary: summary vẫn chạy với dữ liệu Pi và `sources.claudeEval.error` cho agent ghi vào `sourceNotes`.
+- Khởi động lại server: summary đang `queued/running` thành `failed`.
+- Chưa có: bộ nhớ đệm summary theo hash đầu vào (mỗi lần gọi là một bản ghi mới, lấy bản mới nhất) và kết quả lint trong đầu vào.
 
 ## Agent CLI (`src/agents/`)
 

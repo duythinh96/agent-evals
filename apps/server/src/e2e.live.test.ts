@@ -10,6 +10,7 @@ import type { AppContext } from './context.ts'
 import { openDb } from './db/open.ts'
 import { JobManager } from './jobs/jobManager.ts'
 import { ensureDirs, resolvePaths } from './paths.ts'
+import { defaultClaudeEval } from './services/claudeEval.ts'
 
 // Đầu-cuối thật: Docker + image pi-runner + Pi (cấu hình từ ~/.pi/agent) + Claude sinh prompt.
 // LIVE_PI_MODEL=provider/id để chọn model Pi. Tốn token, ~1–3 phút.
@@ -22,7 +23,7 @@ describe('end-to-end run (live)', () => {
     ensureDirs(paths)
     const db = openDb(paths.dbFile)
     const ctx: AppContext = {
-      paths, db, jobs: new JobManager(db, paths.jobsTmpDir), docker: new Docker(), agents: defaultAgents,
+      paths, db, jobs: new JobManager(db, paths.jobsTmpDir), docker: new Docker(), agents: defaultAgents, claudeEval: defaultClaudeEval,
       hostPiDir: join(homedir(), '.pi', 'agent'), activeRuns: new Set(), runTrial, imageMeta: readImageMeta,
     }
     const app = createApp(ctx)

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import {
+  claudeEvalConfig,
   agentCli,
   promptCategory,
   piThinking,
@@ -28,6 +29,7 @@ import { SkillService, hashDir } from './skills.ts'
 import { ensureSteps } from './steps.ts'
 import { cleanupRun } from './maintenance.ts'
 import { SuiteService } from './suites.ts'
+import { startPostRun } from './summaryGenerator.ts'
 
 export const startRunBody = z.object({
   suites: z.array(z.string()).min(1, 'Chọn ít nhất một case'),
@@ -43,6 +45,10 @@ export const startRunBody = z.object({
   thinking: piThinking.optional(),
   /** Dùng lại bộ prompt đã lưu của run này (không gọi CLI sinh prompt). */
   reusePromptsFrom: z.string().optional(),
+  /** Nguồn đánh giá thứ hai (`claude plugin eval`); mặc định tắt vì tốn tiền. */
+  claudeEval: claudeEvalConfig.optional(),
+  /** CLI viết summary sau run; mặc định `claude`. */
+  summaryCli: z.enum(['claude', 'codex', 'off']).optional(),
 })
 export type StartRunBody = z.infer<typeof startRunBody>
 
@@ -163,6 +169,8 @@ export function startRun(ctx: AppContext, body: StartRunBody) {
       rateLimitSec: body.rateLimitSec ?? cfg.rateLimitSec,
       ...(body.thinking ? { thinking: body.thinking } : {}),
       ...(body.reusePromptsFrom ? { reusePromptsFrom: body.reusePromptsFrom } : {}),
+      ...(body.claudeEval?.enabled ? { claudeEval: body.claudeEval } : {}),
+      ...(body.summaryCli ? { summaryCli: body.summaryCli } : {}),
     },
     env: null,
     scores: null,
@@ -187,6 +195,8 @@ export function startRun(ctx: AppContext, body: StartRunBody) {
       }
       results.push({ runId: run.id, status: await executeRun(ctx, j, run, bySkill.get(run.skill)!) })
     }
+    // Bước sau run (record, Claude eval, summary) chạy ở job riêng để không giữ chỗ của job `run`.
+    for (const r of results) if (r.status === 'succeeded') startPostRun(ctx, r.runId)
     if (results.some((r) => r.status === 'failed')) throw new Error(`Có run lỗi: ${results.filter((r) => r.status === 'failed').map((r) => r.runId).join(', ')}`)
     return { batchId, runs: results }
   }, onSkipped)
@@ -351,6 +361,7 @@ export function rerunErrorTrials(ctx: AppContext, runId: string) {
       run = { ...run, ...(env2 ? { env: env2 } : {}), status: j.signal.aborted ? previous.status : 'succeeded', scores: scoring.scores, byCategory: scoring.byCategory, bySuite: scoring.bySuite, totals: scoring.totals, finishedAt: now() }
       repo.saveRun(run)
       log(`Xong chạy lại: điểm ${scoring.scores.overall ?? 'N/A'} (${scoring.scores.grade ?? '-'})`)
+      if (!j.signal.aborted) startPostRun(ctx, run.id)
     } catch (e) {
       log(`✘ ${(e as Error).message}`)
       restore((e as Error).message)

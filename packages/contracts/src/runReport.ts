@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { agentCli } from './common.ts'
+import { claudeEvalConfig } from './evalRecord.ts'
 import { piThinking, rateLimitSec } from './piSettings.ts'
 import { promptCategory } from './promptCategory.ts'
 import { scores } from './scoring.ts'
@@ -18,6 +19,10 @@ export const runConfig = z.object({
   thinking: piThinking.optional(),
   /** Run nguồn của bộ prompt được dùng lại; thiếu = sinh mới. */
   reusePromptsFrom: z.string().optional(),
+  /** Nguồn đánh giá thứ hai (`claude plugin eval`); thiếu = tắt. */
+  claudeEval: claudeEvalConfig.optional(),
+  /** CLI viết summary sau run; thiếu = `claude`, `off` = không tạo. */
+  summaryCli: z.enum(['claude', 'codex', 'off']).optional(),
 })
 export type RunConfig = z.infer<typeof runConfig>
 

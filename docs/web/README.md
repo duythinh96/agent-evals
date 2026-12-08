@@ -15,7 +15,9 @@ Code: `apps/web/`. Dev: `npm run dev` ở gốc (Vite cổng 5317, proxy `/api` 
 | `/skills`, `/skills/:name` | Bảng skill (số test case, lần chạy gần nhất); upload (thư mục, zip, kéo thả thư mục), xem tệp, bước process (parser/Claude/Codex/sửa tay) |
 | `/suites?skill=` | Danh sách suite, xem/sửa `index.json`; tạo suite bằng Claude/Codex (job nền) |
 | `/test?skill=` | Chọn case, số prompt mỗi loại, CLI sinh prompt, lặp, song song, model → TEST; theo dõi run |
-| `/reports/...` | Report theo skill, run, trial |
+| `/reports` | Danh sách report theo skill; bấm một skill mở trang tổng hợp |
+| `/reports/:skill` | **Trang tổng hợp**: summary do agent viết (ổn không, điểm mạnh/yếu/thiếu sót, nguyên nhân điểm thấp và câu cần sửa) |
+| `/reports/:skill/details`, `/runs/:id`, `/runs/:id/trials/:trialId` | Số liệu: cả skill, một run, một trial |
 
 Job dài theo dõi bằng `JobPanel` (SSE `/api/jobs/:id/events`); run theo dõi bằng `RunProgress` (làm mới 2,5 giây). Danh sách loại prompt ở `src/categories.ts` là bản sao nhãn của `CATEGORY_INFO` để bundle web không kéo zod.
 
@@ -35,6 +37,12 @@ Job dài theo dõi bằng `JobPanel` (SSE `/api/jobs/:id/events`); run theo dõi
 npm run build
 npm run typecheck
 ```
+
+## Trang tổng hợp và Claude eval (plan 00017)
+
+- `SummaryView` chỉ hiện summary, không có bảng số liệu, trình bày gọn như một tệp markdown (một khung, tiêu đề `##`, danh sách) và có nút "Tải .md" (`summaryToMarkdown` trong `summaryLogic.ts` dựng tệp `summary-<skill>.md` ngay trên trình duyệt, không cần endpoint). Nội dung gồm: huy hiệu verdict + điểm tổng, headline, giải thích điểm, ba khối điểm mạnh/điểm yếu/thiếu sót (mỗi mục kèm dẫn chứng), phần "Điểm thấp: nguyên nhân và cách sửa" với câu trong `SKILL.md` (khung vàng) và đoạn gợi ý viết lại (khung xanh, có nút sao chép), ghi chú nguồn dữ liệu và cảnh báo. Có nút "Tạo lại summary" (chọn Claude/Codex); summary lỗi hiện lý do và nút thử lại. Trang tự làm mới khi summary đang tạo.
+- Trang run có bảng **Bản ghi đánh giá** (`EvalRecordsTable`): mỗi case một dòng gồm điểm Pi, điểm Claude eval có skill, không skill, mức skill giúp được và lý do trượt; "chưa chạy" khác "không đủ dữ liệu". Nút "Chạy Claude eval" (số lần mỗi nhánh, trần chi phí) khóa kèm lý do khi `GET /api/system` báo máy thiếu `claude plugin eval`.
+- Trang Test có mục "Sau khi test xong": ô Claude eval (mặc định tắt, hiện số lượt chạy model ước tính, không hiện số tiền) và CLI viết summary (mặc định Claude, hoặc không tạo). Logic thuần ở `summaryLogic.ts` (có test).
 
 ## Giới hạn tốc độ
 

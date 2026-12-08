@@ -28,6 +28,9 @@ export const DEFAULT_LIMITS: Partial<Record<JobKind, number>> = {
   'image-build': 1,
   verify: 1,
   run: 1,
+  // Mỗi tiến trình `claude` dùng chung một rate limit nên không chạy song song.
+  'claude-eval': 1,
+  summary: 1,
 }
 
 interface Entry {

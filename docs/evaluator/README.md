@@ -27,7 +27,7 @@ Code: `packages/evaluator/`. Hàm thuần, không I/O. Công thức chi tiết: 
 
 ## Giới hạn đã biết
 
-- Model có thể làm đúng việc mà không đọc `SKILL.md` (tự biết cách làm): trigger tính là không nạp. Muốn đo "skill có giúp không" cần baseline tắt skill (plan 00013).
+- Model có thể làm đúng việc mà không đọc `SKILL.md` (tự biết cách làm): trigger tính là không nạp. Evaluator vẫn không đo baseline; mức "skill có giúp không" lấy từ nguồn Claude eval (chạy mỗi case có và không skill, cột `delta` trong bảng record chung, plan 00017).
 - Check `judge` luôn N/A ở bản này.
 
 ## Kiểm thử
