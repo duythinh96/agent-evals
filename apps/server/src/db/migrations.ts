@@ -64,4 +64,22 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE trials_new RENAME TO trials;
   CREATE INDEX trials_run ON trials (run_id);
   CREATE INDEX trials_skill ON trials (skill);`,
+  // Bảng record chung của các nguồn đánh giá (Pi, Claude eval) và summary do agent viết (plan 00017).
+  `CREATE TABLE eval_records (
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    source TEXT NOT NULL,
+    case_id TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, source, case_id)
+  );
+  CREATE TABLE skill_summaries (
+    id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+    skill TEXT NOT NULL,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX skill_summaries_run ON skill_summaries (run_id, created_at DESC);
+  CREATE INDEX skill_summaries_skill ON skill_summaries (skill, created_at DESC);`,
 ]

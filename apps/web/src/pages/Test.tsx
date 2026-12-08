@@ -4,6 +4,7 @@ import { api } from '../api.ts'
 import { CATEGORIES, CATEGORY_LABEL, EXPECT_LABEL, PI_THINKING_LEVELS, RATE_LIMIT_HINT, RATE_LIMIT_LEVELS } from '../categories.ts'
 import { promptsForCase } from '../promptPlan.ts'
 import { INSUFFICIENT_LABEL, insufficientData } from '../reportLogic.ts'
+import { claudeEvalExecutions } from '../summaryLogic.ts'
 import { statusBadge } from '../components/JobPanel.tsx'
 import { RunProgress } from '../components/RunProgress.tsx'
 import { gradeClass, when } from '../format.ts'
@@ -45,6 +46,13 @@ export function TestPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [started, setStarted] = useState<string[]>([])
+  const system = useApi<{ claudeEval?: boolean }>('/api/system')
+  const claudeEvalSupported = system.data?.claudeEval === true
+  // Claude eval mặc định tắt vì chạy model thật nên tốn tiền; summary mặc định bật.
+  const [claudeEval, setClaudeEval] = useState(false)
+  const [ceRuns, setCeRuns] = useState(1)
+  const [ceMaxCost, setCeMaxCost] = useState(1)
+  const [summaryCli, setSummaryCli] = useState<'claude' | 'codex' | 'off'>('claude')
 
   useEffect(() => setSelected(new Set()), [skill])
 
@@ -81,6 +89,8 @@ export function TestPage() {
           ...(rateSec ? { rateLimitSec: Number(rateSec) } : {}),
           ...(thinking ? { thinking } : {}),
           ...(model.trim() ? { model: model.trim() } : {}),
+          summaryCli,
+          ...(claudeEval && claudeEvalSupported ? { claudeEval: { enabled: true, runs: ceRuns, maxCostUsd: ceMaxCost } } : {}),
         },
       })
       setStarted(res.runs.map((r) => r.id))
@@ -181,6 +191,35 @@ export function TestPage() {
             </select>
           </label>
           <label className="grow">Model Pi (provider/id, trống = theo Settings)<input value={model} onChange={(e) => setModel(e.target.value)} /></label>
+        </div>
+        <div className="stack" style={{ borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          <strong>Sau khi test xong</strong>
+          <div className="row">
+            <label style={{ flexDirection: 'row', alignItems: 'center', fontWeight: 400 }} title={claudeEvalSupported ? undefined : 'Claude Code trên máy không có `claude plugin eval`'}>
+              <input type="checkbox" checked={claudeEval && claudeEvalSupported} disabled={!claudeEvalSupported} onChange={(e) => setClaudeEval(e.target.checked)} />
+              &nbsp;Chạy thêm Claude eval (chỉ đánh giá, không sửa skill)
+            </label>
+            {claudeEval && claudeEvalSupported && (
+              <>
+                <label>Số lần mỗi nhánh<input type="number" min={1} max={5} value={ceRuns} onChange={(e) => setCeRuns(Math.max(1, Math.min(5, Number(e.target.value) || 1)))} style={{ width: 90 }} /></label>
+                <label>Trần chi phí (USD)<input type="number" min={0.1} max={50} step={0.1} value={ceMaxCost} onChange={(e) => setCeMaxCost(Math.max(0.1, Number(e.target.value) || 1))} style={{ width: 110 }} /></label>
+              </>
+            )}
+            <label>
+              Viết summary bằng
+              <select value={summaryCli} onChange={(e) => setSummaryCli(e.target.value as typeof summaryCli)}>
+                <option value="claude">Claude Code</option>
+                <option value="codex">Codex</option>
+                <option value="off">Không tạo summary</option>
+              </select>
+            </label>
+          </div>
+          {claudeEval && claudeEvalSupported && (
+            <span className="muted">
+              ≈ {claudeEvalExecutions(chosen.length, ceRuns)} lượt chạy model (mỗi case chạy có và không skill) cộng lượt chấm, tốn phí API; dừng khi chạm trần. Case cần tệp đầu vào hoặc check lệnh sẽ bị bỏ qua. Không đưa báo cáo lên claude.ai.
+            </span>
+          )}
+          {!claudeEvalSupported && system.data && <span className="muted">Claude eval cần Claude Code bản có lệnh <code>claude plugin eval</code>.</span>}
         </div>
         <div className="row">
           <button className="primary" disabled={busy || selected.size === 0 || emptyCases.length > 0} onClick={() => void run()} style={{ padding: '8px 28px' }}>

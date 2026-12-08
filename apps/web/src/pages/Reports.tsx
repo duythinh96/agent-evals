@@ -3,9 +3,11 @@ import { Link, Route, Routes, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
 import { statusBadge } from '../components/JobPanel.tsx'
 import { ProcessCell, RunProgress, RunScoreBadge, SuccessCell, TrialStatus, TriggerCell, notApplicable, type RunDetail } from '../components/RunProgress.tsx'
+import { EvalRecordsTable } from '../components/EvalRecordsTable.tsx'
 import { ResultGrid } from '../components/ResultGrid.tsx'
 import { RunCompare } from '../components/RunCompare.tsx'
 import { BreakdownTable, ScoreBoard, TrendChart, categoryLabel, type TrendPoint } from '../components/Scores.tsx'
+import { SummaryView, type SummaryPayload } from '../components/SummaryView.tsx'
 import { CATEGORY_LABEL, EXPECT_LABEL } from '../categories.ts'
 import { pct, secs, tokens, usd, when } from '../format.ts'
 import { useApi } from '../hooks/useApi.ts'
@@ -93,7 +95,8 @@ function SkillReportPage() {
   return (
     <section>
       <div className="row">
-        <h1 className="grow"><Link to="/reports">Reports</Link> / {skill}</h1>
+        <h1 className="grow"><Link to="/reports">Reports</Link> / <Link to={`/reports/${skill}`}>{skill}</Link> / số liệu</h1>
+        <Link to={`/reports/${skill}`}>Tổng hợp (summary)</Link>
         <Link to={`/test?skill=${skill}`}>Chạy test</Link>
       </div>
       <div className="panel">
@@ -148,6 +151,18 @@ function SkillReportPage() {
   )
 }
 
+/** Trang đích của một skill: summary do agent viết. Số liệu chi tiết nằm ở `/details` và trang run. */
+function SummaryPage() {
+  const { skill = '' } = useParams()
+  const [live, setLive] = useState(false)
+  const { data, error, reload } = useApi<SummaryPayload>(`/api/reports/${skill}/summary`, live ? 3000 : undefined)
+  const working = data?.summary?.status === 'running' || data?.summary?.status === 'queued'
+  useEffect(() => setLive(!!working), [working])
+  if (error) return <div className="error">{error}</div>
+  if (!data) return <span className="spinner" />
+  return <SummaryView skill={skill} data={data} onChanged={() => void reload()} />
+}
+
 function RunReportPage() {
   const { skill = '', runId = '' } = useParams()
   const navigate = useNavigate()
@@ -175,6 +190,7 @@ function RunReportPage() {
     <section>
       <div className="row">
         <h1 className="grow"><Link to="/reports">Reports</Link> / <Link to={`/reports/${skill}`}>{skill}</Link> / run</h1>
+        <Link to={`/reports/${skill}`}>Tổng hợp (summary)</Link>
         {errorTrials > 0 && <button onClick={rerun} title="Chạy lại riêng các trial lỗi hạ tầng, giữ nguyên bộ prompt và giới hạn tốc độ">Chạy lại {errorTrials} trial lỗi</button>}
         <a href={`/api/reports/runs/${runId}/trials.csv`}>CSV</a>
         <a href={`/api/runs/${runId}`} download={`run-${runId}.json`}>JSON</a>
@@ -194,6 +210,10 @@ function RunReportPage() {
         {rerunError && <div className="error">{rerunError}</div>}
         <ScoreBoard scores={run.scores} />
         <Totals t={run.totals} />
+      </div>
+      <div className="panel">
+        <h2 style={{ marginTop: 0 }}>Bản ghi đánh giá (Pi và Claude eval)</h2>
+        <EvalRecordsTable runId={runId} cases={run.config.suites.length} />
       </div>
       <div className="panel">
         <h2 style={{ marginTop: 0 }}>Theo loại prompt</h2>
@@ -314,7 +334,8 @@ export function ReportsPage() {
   return (
     <Routes>
       <Route index element={<ReportList />} />
-      <Route path=":skill" element={<SkillReportPage />} />
+      <Route path=":skill" element={<SummaryPage />} />
+      <Route path=":skill/details" element={<SkillReportPage />} />
       <Route path=":skill/runs/:runId" element={<RunReportPage />} />
       <Route path=":skill/runs/:runId/trials/:trialId" element={<TrialReportPage />} />
     </Routes>

@@ -7,7 +7,11 @@ import {
   gradeFor,
   jsonSchemas,
   promptSet,
+  claudeEvalConfig,
+  evalRecord,
+  runConfig,
   runnerConfig,
+  skillSummary,
   validateTestCase,
 } from './index.ts'
 
@@ -120,5 +124,49 @@ describe('runnerConfig', () => {
     }
     expect(runnerConfig.safeParse(base).success).toBe(false)
     expect(runnerConfig.safeParse({ ...base, aptPackages: ['git', 'ripgrep'] }).success).toBe(true)
+  })
+})
+
+describe('skillSummary', () => {
+  const minimal = { verdict: 'good', headline: 'Ổn', scoreExplanation: 'Điểm cao vì trigger tốt' }
+
+  it('fills list defaults and accepts a full low-score item', () => {
+    const r = skillSummary.parse({
+      ...minimal,
+      lowScoreAnalysis: [{ criterion: 'process', cause: 'Thiếu bước validate', skillMdQuote: 'Run validate.sh', confidence: 'medium' }],
+    })
+    expect(r.strengths).toEqual([])
+    expect(r.lowScoreAnalysis[0]?.evidence).toEqual([])
+  })
+
+  it('rejects an unknown verdict and an empty headline', () => {
+    expect(skillSummary.safeParse({ ...minimal, verdict: 'great' }).success).toBe(false)
+    expect(skillSummary.safeParse({ ...minimal, headline: '' }).success).toBe(false)
+  })
+
+  it('exports a JSON Schema agents can follow', () => {
+    const schema = jsonSchemas.skillSummary() as { properties: Record<string, unknown>; required: string[] }
+    expect(Object.keys(schema.properties)).toContain('lowScoreAnalysis')
+    expect(schema.required).toEqual(expect.arrayContaining(['verdict', 'headline', 'scoreExplanation']))
+  })
+})
+
+describe('evalRecord and claudeEvalConfig', () => {
+  it('defaults Claude eval to disabled with a cost ceiling', () => {
+    expect(claudeEvalConfig.parse({})).toMatchObject({ enabled: false, runs: 1, maxCostUsd: 1 })
+  })
+
+  it('rejects scores outside 0..1', () => {
+    const base = { runId: 'r', skill: 's', source: 'pi', case: 'c', passed: true, runs: 1, detail: {}, createdAt: 'now' }
+    expect(evalRecord.safeParse({ ...base, score: 1.2 }).success).toBe(false)
+    const ok = evalRecord.parse({ ...base, score: 0.5 })
+    expect(ok.scoreWithout).toBeNull()
+    expect(ok.detail.reasons).toEqual([])
+  })
+
+  it('keeps run config backwards compatible', () => {
+    const r = runConfig.parse({ skill: 's', suites: ['s-a'], categories: {}, generator: 'seed' })
+    expect(r.claudeEval).toBeUndefined()
+    expect(r.summaryCli).toBeUndefined()
   })
 })

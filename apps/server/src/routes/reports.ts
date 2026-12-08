@@ -1,8 +1,12 @@
 import { Hono } from 'hono'
+import { z } from 'zod'
+import { agentCli } from '@agent-evals/contracts'
 import { aggregateSkill } from '@agent-evals/evaluator'
 import type { AppContext } from '../context.ts'
 import { RunsRepo } from '../db/runsRepo.ts'
-import { HttpError } from '../http.ts'
+import { EvalRepo } from '../db/evalRepo.ts'
+import { HttpError, parseOr400 } from '../http.ts'
+import { finalizeRun } from '../services/summaryGenerator.ts'
 import { SkillService } from '../services/skills.ts'
 
 const csvCell = (v: unknown) => {
@@ -14,6 +18,7 @@ export function reportRoutes(ctx: AppContext): Hono {
   const r = new Hono()
   const repo = new RunsRepo(ctx.db)
   const skills = new SkillService(ctx.paths.skillsDir)
+  const evals = new EvalRepo(ctx.db)
 
   /** Mỗi skill (đã upload hoặc từng chạy): run gần nhất xong và tổng hợp nhanh. */
   r.get('/', (c) => {
@@ -40,6 +45,32 @@ export function reportRoutes(ctx: AppContext): Hono {
     if (all.length === 0 && !skills.exists(skill)) throw new HttpError(404, `Không có skill ${skill}`)
     const limit = Math.max(1, Number(c.req.query('limit') ?? 100) || 100)
     return c.json({ summary: aggregateSkill(skill, all, repo.trialsBySkill(skill)), runs: all.slice(0, limit), runsTotal: all.length })
+  })
+
+  /**
+   * Trang tổng hợp: summary mới nhất (của run chỉ định, hoặc run gần nhất có summary, hoặc run xong gần nhất)
+   * cùng bảng record chung của run đó. `summary: null` khi chưa có.
+   */
+  r.get('/:skill/summary', (c) => {
+    const skill = c.req.param('skill')
+    const all = repo.listRuns({ skill, limit: null })
+    const wanted = c.req.query('runId')
+    const latestSummary = wanted ? evals.latestSummaryForRun(wanted) : evals.latestSummaryForSkill(skill)
+    const run = (wanted ? repo.getRun(wanted) : latestSummary ? repo.getRun(latestSummary.runId) : all.find((x) => x.status === 'succeeded')) ?? null
+    if (!run && !skills.exists(skill)) throw new HttpError(404, `Không có skill ${skill}`)
+    if (wanted && (!run || run.skill !== skill)) throw new HttpError(404, 'Không có run của skill này')
+    return c.json({ run, summary: latestSummary && run && latestSummary.runId === run.id ? latestSummary : run ? evals.latestSummaryForRun(run.id) : null, records: run ? evals.records(run.id) : [] })
+  })
+
+  /** Tạo lại summary (không chạy lại test, không chạy lại Claude eval). */
+  r.post('/:skill/summary', async (c) => {
+    const skill = c.req.param('skill')
+    const body = parseOr400(z.object({ runId: z.string().optional(), cli: agentCli.default('claude') }), await c.req.json().catch(() => ({})))
+    const run = body.runId ? repo.getRun(body.runId) : repo.listRuns({ skill, limit: null }).find((x) => x.status === 'succeeded')
+    if (!run || run.skill !== skill) throw new HttpError(404, 'Không có run phù hợp để tổng hợp')
+    if (run.status === 'running' || run.status === 'queued') throw new HttpError(409, 'Run đang chạy')
+    const job = ctx.jobs.start('summary', `SUMMARY ${skill}`, (j) => finalizeRun(ctx, j, run.id, { cli: body.cli, claudeEval: false }))
+    return c.json({ job, runId: run.id }, 202)
   })
 
   /** Xuất trial của một run dạng CSV. */

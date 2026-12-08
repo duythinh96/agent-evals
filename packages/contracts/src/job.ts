@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const jobKind = z.enum(['suite-gen', 'prompt-gen', 'steps-extract', 'image-build', 'verify', 'run'])
+export const jobKind = z.enum(['suite-gen', 'prompt-gen', 'steps-extract', 'image-build', 'verify', 'run', 'claude-eval', 'summary'])
 export type JobKind = z.infer<typeof jobKind>
 
 export const jobStatus = z.enum(['queued', 'running', 'succeeded', 'failed', 'cancelled'])

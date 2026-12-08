@@ -14,4 +14,9 @@ export type {
   PromptSet,
   BreakdownRow,
   RunTotals,
+  EvalRecord,
+  ClaudeEvalConfig,
+  SkillSummaryPayload,
+  SkillSummaryRecord,
+  SummaryVerdict,
 } from '@agent-evals/contracts'

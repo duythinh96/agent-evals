@@ -3,6 +3,7 @@ import type { AgentRegistry } from './agents/index.ts'
 import type { Db } from './db/open.ts'
 import type { JobManager } from './jobs/jobManager.ts'
 import type { AppPaths } from './paths.ts'
+import type { ClaudeEvalPort } from './services/claudeEval.ts'
 
 /** Phụ thuộc dùng chung cho route và service; test tạo bản riêng với thư mục tạm và Docker giả. */
 export interface AppContext {
@@ -12,6 +13,8 @@ export interface AppContext {
   docker: Docker
   /** Adapter Claude Code / Codex CLI; test thay bằng bản giả. */
   agents: AgentRegistry
+  /** Cổng ra `claude plugin eval` (nguồn đánh giá thứ hai); test thay bằng bản giả. */
+  claudeEval: ClaudeEvalPort
   /** Chạy một trial; test thay bằng bản giả. */
   runTrial: (docker: Docker, spec: TrialSpec) => Promise<TrialRun>
   /** Hàm ngủ có thể hủy; test thay bằng bản không chờ. */

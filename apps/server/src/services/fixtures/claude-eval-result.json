@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "claudeVersion": "2.1.337",
+  "startedAt": "2026-12-07T03:32:38.088Z",
+  "durationSeconds": 25,
+  "costUsd": 0.1937206,
+  "partial": false,
+  "suite": {
+    "root": "(trimmed)",
+    "ablation": "with-without",
+    "threshold": 0,
+    "concurrency": 1,
+    "plugins": [
+      {
+        "name": "file-finder",
+        "path": "(trimmed)"
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "ambiguous-subject",
+      "dir": "evals/ambiguous-subject",
+      "source": "mixed",
+      "promptMarkdown": "系統図を探してください",
+      "runsPerCase": 3,
+      "timeoutSeconds": 120,
+      "maxTurns": 5,
+      "graders": [
+        {
+          "name": "01-asks-which-type",
+          "type": "llm",
+          "weight": 1,
+          "graderMarkdown": "The final answer asks the user which kind of system diagram they want, and does not present search results.",
+          "config": {
+            "criteria": "The final answer asks the user which kind of system diagram they want, and does not present search results.",
+            "focus": "trace"
+          }
+        }
+      ],
+      "arms": {
+        "with": [
+          {
+            "score": 1,
+            "passed": true,
+            "turns": 3,
+            "costUsd": 0.1311793,
+            "judgeCostUsd": 0.0048511000000000006,
+            "durationSeconds": 10,
+            "startedAt": "2026-12-07T03:32:38.142Z",
+            "error": null,
+            "tracePath": "(trimmed)",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "01-asks-which-type",
+                "passed": true,
+                "weight": 1,
+                "explanation": "judge votes: PASS PASS PASS",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  true,
+                  true,
+                  true
+                ],
+                "evidence": "(trimmed)"
+              }
+            ]
+          }
+        ],
+        "without": [
+          {
+            "score": 0,
+            "passed": false,
+            "turns": 3,
+            "costUsd": 0.0625413,
+            "judgeCostUsd": 0.0027271000000000005,
+            "durationSeconds": 14,
+            "startedAt": "2026-12-07T03:32:48.516Z",
+            "error": null,
+            "tracePath": "(trimmed)",
+            "skippedPaidGraders": false,
+            "graders": [
+              {
+                "name": "01-asks-which-type",
+                "passed": false,
+                "weight": 1,
+                "explanation": "judge votes: FAIL FAIL FAIL",
+                "withOnly": false,
+                "scored": true,
+                "judgeVotes": [
+                  false,
+                  false,
+                  false
+                ],
+                "evidence": "(trimmed)"
+              }
+            ]
+          }
+        ]
+      },
+      "aggregates": {
+        "score": 1,
+        "passRate": 1,
+        "scoreWithout": 0,
+        "passRateWithout": 0,
+        "delta": 1
+      }
+    }
+  ],
+  "aggregates": {
+    "casesTotal": 1,
+    "casesPassed": 1,
+    "overallScore": 1,
+    "overallPassRate": 1,
+    "meanDelta": 1
+  }
+}

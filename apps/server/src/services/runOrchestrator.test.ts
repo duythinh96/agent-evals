@@ -146,6 +146,30 @@ describe('pacing and rate limit', () => {
     expect((await startOne(app, { thinking: 'ultra' })).status).toBe(400)
   })
 
+  it('queues the post-run summary job after a successful run and keeps going when Claude eval cannot export a case', async () => {
+    const { fn } = fakeRunTrial()
+    const { ctx, app } = setup(fn)
+    const summary = { verdict: 'good', headline: 'Ổn', scoreExplanation: 'Điểm cao', strengths: [], weaknesses: [], gaps: [], lowScoreAnalysis: [], sourceNotes: [] }
+    ctx.agents.claude = fakeAgent('claude', () => ({ structured: summary }))
+    const { job, runs } = await (await startOne(app, { claudeEval: { enabled: true, runs: 1, maxCostUsd: 0.5 } })).json()
+    await ctx.jobs.wait(job.id)
+    const post = ctx.jobs.list({ kind: 'summary' })
+    expect(post).toHaveLength(1)
+    expect((await ctx.jobs.wait(post[0]!.id)).status).toBe('succeeded')
+    const res = await (await app.request(`/api/reports/csv-summary/summary?runId=${runs[0].id}`)).json()
+    expect(res.summary.status).toBe('succeeded')
+    // csv-summary-basic cần workspace nên không chuyển được sang Claude eval: chỉ có record Pi, summary vẫn có.
+    expect(res.records.map((r: { source: string }) => r.source)).toEqual(['pi'])
+    expect((await ctx.jobs.get(post[0]!.id))!.logTail.join('\n')).toMatch(/Claude eval lỗi/)
+  })
+
+  it('does not queue a post-run job when the summary is off and Claude eval is not enabled', async () => {
+    const { ctx, app } = setup(fakeRunTrial().fn)
+    const { job } = await (await startOne(app, { summaryCli: 'off' })).json()
+    await ctx.jobs.wait(job.id)
+    expect(ctx.jobs.list({ kind: 'summary' })).toHaveLength(0)
+  })
+
   it('marks the run active while its trials run, so the janitor never touches its containers', async () => {
     const activeDuring: boolean[] = []
     let ctxRef: { activeRuns: Set<string> } | undefined

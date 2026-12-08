@@ -44,7 +44,7 @@ describe('extractJson', () => {
 })
 
 import { forClaude, forCodex, stripNulls } from './schema.ts'
-import { jsonSchemas } from '@agent-evals/contracts'
+import { jsonSchemas, skillSummary } from '@agent-evals/contracts'
 
 describe('schema adapters', () => {
   it('drops $schema for claude', () => {
@@ -73,5 +73,28 @@ describe('schema adapters', () => {
 
   it('strips nulls before parsing', () => {
     expect(stripNulls({ a: null, b: [{ c: null, d: 1 }] })).toEqual({ b: [{ d: 1 }] })
+  })
+
+  it('accepts the summary schema in strict codex form and parses a strict-style answer with nulls', () => {
+    const strict = forCodex(jsonSchemas.skillSummary()) as { required: string[]; additionalProperties: boolean }
+    expect(strict.additionalProperties).toBe(false)
+    expect(strict.required).toEqual(expect.arrayContaining(['verdict', 'strengths', 'lowScoreAnalysis']))
+    // Mục điểm thấp nằm sau anyOf [array, null] vì khóa này có default; tìm object có skillMdQuote rồi kiểm required.
+    const find = (n: unknown): Record<string, unknown> | null => {
+      if (Array.isArray(n)) return n.map(find).find(Boolean) ?? null
+      if (n && typeof n === 'object') {
+        const o = n as Record<string, unknown>
+        if (o.properties && typeof o.properties === 'object' && 'skillMdQuote' in o.properties) return o
+        return Object.values(o).map(find).find(Boolean) ?? null
+      }
+      return null
+    }
+    expect(find(strict)?.required).toContain('skillMdQuote')
+    // Codex strict trả null cho trường tùy chọn; sau stripNulls zod phải nhận.
+    const answer = {
+      verdict: 'needs_work', headline: 'h', scoreExplanation: 'e', strengths: [], weaknesses: [], gaps: [], sourceNotes: [],
+      lowScoreAnalysis: [{ criterion: 'process', cause: 'c', evidence: [], skillMdQuote: null, suggestedRewrite: null, confidence: 'low' }],
+    }
+    expect(skillSummary.safeParse(stripNulls(answer)).success).toBe(true)
   })
 })
